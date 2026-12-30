@@ -40,15 +40,17 @@ main>details{border-top:1px solid var(--line);margin-top:20px;padding-bottom:40p
 .hd{justify-content:space-between}#acct{font-size:14px;color:var(--sub)}#gate{padding:28px max(2vw,16px);max-width:640px}.info{color:var(--ink);border-color:var(--line)}#mlist li{display:flex;justify-content:space-between;align-items:center;gap:8px;overflow-wrap:anywhere}#mlist{font-size:16px}
 #plist{padding-left:1.4em;overflow-wrap:anywhere}#plist li{margin:0 0 10px}.kol{margin-top:6px}.kol input{flex:1;min-width:150px}#plist small{display:block;color:var(--sub);font-size:14px}
 .combo{position:relative;display:block}.combo input{width:100%;margin-top:3px}.menu{position:absolute;z-index:5;left:0;right:0;top:100%;margin:2px 0 0;padding:4px;max-height:236px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px #0002;list-style:none}.menu li{padding:10px;border-radius:4px;cursor:pointer;color:var(--ink);font-size:16px;font-weight:400;overflow-wrap:anywhere}.menu li[aria-selected=true],.menu li:hover{background:#e8eefc}.menu .g{padding:6px 10px 2px;font-size:13px;color:var(--sub);cursor:default;background:none}#ptab{display:block;margin:0 0 12px}
+#cf{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:0 0 14px}#cf h2{font-size:16px;margin:0 0 4px}#cf ul{list-style:none;margin:0;padding:0}#cf li{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}#cf li .row{margin-top:6px}#cf button{text-align:left}
 </style></head><body>
 <header><div class="row hd"><h1>EX 表單</h1><div class="row" id="acct" hidden><span id="who"></span><button id="omem" hidden>成員</button><button id="out">登出</button></div></div><p class="note" id="dnote">測試版，不使用 API Key。資料只存在這台裝置的瀏覽器。<span id="samp">範例皆為虛構。<button class="link" id="clr">清除範例</button></span></p></header>
 <section id="gate" hidden><p id="gmsg" role="status"></p><div class="row"><button class="go" id="gin" hidden>使用 Google 帳號登入</button><button id="gout" hidden>換一個帳號</button></div></section>
 <main id="app" hidden>
-<div id="alert" role="alert"></div><div id="bring" class="row alert info" hidden><span></span><button id="bgo">加入共用表格</button></div>
+<div id="alert" role="alert"></div><div id="cf" hidden></div><div id="bring" class="row alert info" hidden><span></span><button id="bgo">加入共用表格</button></div>
 <div class="row bar"><button class="go" id="oscan">掃描單號</button><button class="b" id="opdf">匯入檔案</button><button class="b" id="onew">新增一筆</button><button class="b" id="copy">複製表格</button><button class="b" id="xls">下載 Excel</button><input id="q" type="search" placeholder="搜尋" aria-label="搜尋表格"></div>
 <div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
 <div id="cards"></div>
 <div class="sum"><span>合計 <span id="t1"></span></span><span>含 5% 稅 <span id="t2"></span></span></div>
+<p class="note" id="sy" hidden></p>
 <p class="note">點一列即可編輯。<span class="wide">淡黃色是還沒填的欄位。</span></p>
 <details id="tools"><summary>測試工具</summary>
 <div class="row"><button data-t="new">模擬叫一筆</button><button data-t="done">模擬送達</button><button data-t="dup">重送同一封通知</button><button data-t="old">較早的通知晚到</button><button data-t="lose">漏掉送達通知</button><button data-t="recon">執行核對</button><button data-t="fail" id="tf"></button><button data-t="run">執行六項檢查</button></div>
@@ -255,7 +257,7 @@ let flushing=false;
 async function flush(){if(flushing||!B||!uid)return;flushing=true;const me=uid;for(const q of[...S.queue]){try{await limitTime(B.upsert(q.e,merge));if(uid!==me)break;S.queue=S.queue.filter(x=>x!==q)}catch{if(uid!==me)break;q.tries++}}flushing=false;if(uid===me){draw();kick()}}
 addEventListener('online',()=>flush());
 const gate=(t,a,b)=>{$('app').hidden=$('acct').hidden=!!t;$('gate').hidden=!t;$('gmsg').textContent=t||'';$('gin').hidden=!a;$('gout').hidden=!b};
-const leave=()=>{uid='';clearTimeout(timer);stopCam();for(const d of document.querySelectorAll('dialog[open]'))d.close();S=blank();undo=null;pl=[];$('rows').innerHTML=$('cards').innerHTML=$('mlist').innerHTML=$('plist').innerHTML=''};
+const leave=()=>{uid='';clearTimeout(timer);stopCam();for(const d of document.querySelectorAll('dialog[open]'))d.close();S=blank();undo=null;pl=[];$('cf').innerHTML='';$('cf').hidden=$('sy').hidden=true;$('sy').textContent='';$('rows').innerHTML=$('cards').innerHTML=$('mlist').innerHTML=$('plist').innerHTML=''};
 let mine=[];
 const localRows=()=>{try{return(JSON.parse(localStorage.getItem('ex-test-v2'))?.rows||[]).filter(r=>!r.sample)}catch{return[]}};
 async function cloud(cfg){gate('正在連線。');$('tools').hidden=true;$('dnote').hidden=true;
@@ -266,10 +268,13 @@ async function cloud(cfg){gate('正在連線。');$('tools').hidden=true;$('dnot
   denied(m){leave();gate(`${m} 還沒有開通。請管理員把這個 Email 加入成員，加入後這裡會自動更新。`,false,true)},
   in(m,u,admin){uid=u;S=blank();try{const l=JSON.parse(localStorage.getItem('ex-cloud-'+u));if(l)S={...S,...l}}catch{}gate('');$('who').textContent=m;$('omem').hidden=!admin;const f=S.draft;draw();kick();mine=localRows();$('bring').hidden=!mine.length;$('bring').firstElementChild.textContent=`這台裝置有 ${mine.length} 筆先前登記的資料。`;if(f&&!f.id)edit(null,f.v)},
   rows(r){S.rows=r;draw()},
+  conflicts(l){const top=l.filter(c=>!c.choice);$('cf').hidden=!top.length;$('cf').innerHTML=top.length?`<h2>${top.length} 個地方，網頁和 Excel 不一樣</h2><p class="note" style="margin:0 0 8px">請選要留哪一個，下次同步時兩邊會一起更新。</p><ul>`+top.slice(0,20).map(c=>`<li><b>${esc(c.no||'尚無單號')}</b>　${esc([c.person,c.label].filter(Boolean).join('，'))}<div class="row"><button data-c="${esc(c.id)}" data-p="web">${c.field==='_row'?(c.kind==='gone-excel'?'保留這一列':'兩邊都刪除'):'網頁：'+esc(c.web||'空白')}</button><button data-c="${esc(c.id)}" data-p="excel">${c.field==='_row'?(c.kind==='gone-excel'?'兩邊都刪除':'保留 Excel 的這一列'):(c.kind==='copy'?'衝突副本：':'Excel：')+esc(c.excel||'空白')}</button></div></li>`).join('')+'</ul>':''},
+  sync(x){$('sy').hidden=!x;if(x)$('sy').textContent=(x.ok?`Excel 同步正常，上次更新 ${fmt(x.at)}。`:`Excel 同步有問題：${x.message}`)+(x.warn||[]).map(w=>' '+w).join('')},
   members(l){$('mlist').innerHTML=l.map(x=>`<li><span>${esc(x.email)}${x.role==='admin'?'（管理員）':''}</span>${x.email===$('who').textContent?'':`<button data-e="${esc(x.email)}">移除</button>`}</li>`).join('')},
   error(){toast('暫時無法更新資料，請確認網路後重新整理。')}})}
 $('gin').onclick=async()=>{try{await B.login()}catch(x){if(!/closed|cancelled/.test(x.code||''))$('gmsg').textContent=x.code==='auth/popup-blocked'?'登入視窗被瀏覽器擋住，請允許彈出視窗後再試。':x.code==='auth/unauthorized-domain'?'這個網址還沒加入 Firebase 的授權網域。':'登入沒有成功，請再試一次。'}};
 $('out').onclick=$('gout').onclick=()=>{if(S.queue.length&&!$('out').dataset.sure){$('out').dataset.sure=1;$('out').textContent='仍有資料未寫入，確定登出';return}delete $('out').dataset.sure;$('out').textContent='登出';B.logout()};
+$('cf').onclick=async e=>{const b=e.target;if(!b.dataset.c)return;b.disabled=true;try{await limitTime(B.choose(b.dataset.c,b.dataset.p));toast('已選好，下次同步時更新')}catch(x){b.disabled=false;toast(why(x))}};
 $('omem').onclick=()=>{$('merr').textContent='';$('mem').showModal()};
 $('mform').onsubmit=async e=>{e.preventDefault();const m=$('memail').value.trim().toLowerCase();if(m===$('who').textContent){$('merr').textContent='你已經是管理員。';return}try{await limitTime(B.addMember(m,$('mrole').value));$('memail').value='';$('merr').textContent=''}catch(x){$('merr').textContent=why(x)}};
 $('mlist').onclick=async e=>{const b=e.target,m=b.dataset.e;if(!m)return;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='確定移除';return}try{await limitTime(B.removeMember(m))}catch(x){$('merr').textContent=why(x)}};

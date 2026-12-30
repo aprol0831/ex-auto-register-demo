@@ -20,6 +20,7 @@ export function connect(cfg,on){
    if(!role)return on.denied(me);
    on.in(me,u.uid,role==='admin');
    offs.push(F.onSnapshot(F.query(rows,F.orderBy('created','desc'),F.limit(MAX_ROWS)),q=>on.rows(q.docs.map(d=>({...d.data(),id:d.id})).reverse()),on.error));
+   offs.push(F.onSnapshot(F.collection(db,'conflicts'),q=>on.conflicts(q.docs.map(d=>({...d.data(),id:d.id}))),()=>{}),F.onSnapshot(F.doc(db,'sync','status'),s=>on.sync(s.exists()?s.data():null),()=>{}));
    if(role==='admin')offs.push(F.onSnapshot(members,q=>on.members(q.docs.map(d=>({email:d.id,role:d.data().role}))),on.error));
   },e=>e.code==='permission-denied'?on.denied(me):on.error(e)))});
  return{
@@ -34,6 +35,7 @@ export function connect(cfg,on){
    const same=cur&&next.carrier===now.carrier&&next.no===now.no,ref=same?cur:rowRef(next.carrier,next.no);
    if(!same&&ref.id!==cur?.id&&(await t.get(ref)).exists())throw{code:'duplicate'};
    if(cur&&ref.id!==cur.id)t.delete(cur);t.set(ref,pack(next,now.created));return ref.id}),
+  choose:(id,choice)=>F.setDoc(F.doc(db,'conflicts',id),{choice,by:me},{merge:true}),
   remove:id=>F.deleteDoc(F.doc(rows,id)),
   restore:r=>F.setDoc(F.doc(rows,r.id),pack(r,r.created)),
   addMember:(email,role)=>F.setDoc(F.doc(members,email.trim().toLowerCase()),{role}),
