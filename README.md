@@ -8,3 +8,4 @@
 - 共用模式：把 Firebase 專案的公開設定填入 `config.js` 後，名單上的人用 Google 帳號登入，看到同一份資料。讀寫權限由 `firestore.rules` 在伺服器端檢查，必須先發布到 Firebase。
 - 掃描辨識使用 ZXing（Apache 2.0，見 zxing-LICENSE.txt）。
 - 登入與同步使用 Firebase JS SDK（Apache 2.0，見 firebase-LICENSE.txt）。
+- 匯入全球快遞託運單 PDF 是過渡做法，檔案只在瀏覽器裡讀取。使用 PDF.js（Apache 2.0，見 pdfjs-LICENSE.txt）。

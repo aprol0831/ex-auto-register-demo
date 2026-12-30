@@ -38,12 +38,13 @@ main>details{border-top:1px solid var(--line);margin-top:20px;padding-bottom:40p
 #toast{position:fixed;inset:auto 16px 16px;margin:auto;width:fit-content;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px;z-index:9;display:flex;gap:12px;align-items:center}#toast button{background:none;border:0;text-decoration:underline;color:inherit}
 @media(max-width:700px){.wide{display:none}.scroll{display:none}#cards{display:block;border-top:1px solid var(--line)}.f{grid-template-columns:1fr 1fr}.bar .go,.bar .b{flex:1}.bar input{flex-basis:100%;max-width:none}}
 .hd{justify-content:space-between}#acct{font-size:14px;color:var(--sub)}#gate{padding:28px max(2vw,16px);max-width:640px}.info{color:var(--ink);border-color:var(--line)}#mlist li{display:flex;justify-content:space-between;align-items:center;gap:8px;overflow-wrap:anywhere}#mlist{font-size:16px}
+#plist{padding-left:1.4em;overflow-wrap:anywhere}#plist li{margin:0 0 10px}#plist small{display:block;color:var(--sub);font-size:14px}
 </style></head><body>
 <header><div class="row hd"><h1>EX 表單</h1><div class="row" id="acct" hidden><span id="who"></span><button id="omem" hidden>成員</button><button id="out">登出</button></div></div><p class="note" id="dnote">測試版，不使用 API Key。資料只存在這台裝置的瀏覽器。<span id="samp">範例皆為虛構。<button class="link" id="clr">清除範例</button></span></p></header>
 <section id="gate" hidden><p id="gmsg" role="status"></p><div class="row"><button class="go" id="gin" hidden>使用 Google 帳號登入</button><button id="gout" hidden>換一個帳號</button></div></section>
 <main id="app" hidden>
 <div id="alert" role="alert"></div><div id="bring" class="row alert info" hidden><span></span><button id="bgo">加入共用表格</button></div>
-<div class="row bar"><button class="go" id="oscan">掃描單號</button><button class="b" id="onew">新增一筆</button><button class="b" id="copy">複製表格</button><input id="q" type="search" placeholder="搜尋" aria-label="搜尋表格"></div>
+<div class="row bar"><button class="go" id="oscan">掃描單號</button><button class="b" id="opdf">匯入 PDF</button><button class="b" id="onew">新增一筆</button><button class="b" id="copy">複製表格</button><input id="q" type="search" placeholder="搜尋" aria-label="搜尋表格"></div>
 <div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
 <div id="cards"></div>
 <div class="sum"><span>合計 <span id="t1"></span></span><span>含 5% 稅 <span id="t2"></span></span></div>
@@ -67,6 +68,12 @@ main>details{border-top:1px solid var(--line);margin-top:20px;padding-bottom:40p
 <div id="ask" class="f" hidden><label class="w">單號<input id="sno" autocomplete="off"></label><label>快遞商<select id="scar"></select></label><div class="row w3"><button class="go" id="sok">登記</button><button id="snot">不登記</button></div></div>
 <details><summary>每筆都帶入相同資料</summary><div class="f" id="pre"></div></details>
 <p class="note">影像只在這台裝置上辨識，不會上傳。</p></div></dialog>
+<dialog id="pdf" aria-labelledby="pdft"><div class="in"><div class="row top"><h2 id="pdft">匯入全球快遞 PDF</h2><button data-x>關閉</button></div>
+<p class="note" style="margin:0 0 12px">過渡做法：在全球快遞官網下載託運單 PDF，再選檔或拖進來。PDF 只在這台裝置讀取，不會上傳。</p>
+<label class="file go" style="color:#fff">選擇 PDF<input type="file" id="pfile" accept="application/pdf,.pdf" multiple></label>
+<p id="pmsg" role="status"></p><ol id="plist"></ol>
+<details id="pmapd"><summary>欄位對應</summary><div class="f" id="pmap"></div></details>
+<div class="row foot" id="pfoot" hidden><button class="go" id="pgo"></button></div></div></dialog>
 <dialog id="mem" aria-labelledby="memt"><div class="in"><div class="row top"><h2 id="memt">成員</h2><button data-x>關閉</button></div><p class="note" style="margin:0 0 12px">名單上的人用自己的 Google 帳號登入，就能查看和編輯同一份資料。</p><form class="row" id="mform"><input id="memail" type="email" required placeholder="同事的 Email" aria-label="同事的 Email" style="flex:1"><select id="mrole" aria-label="權限"><option value="member">成員</option><option value="admin">管理員</option></select><button class="go">加入</button></form><p id="merr" role="alert" style="color:var(--bad)"></p><ol id="mlist"></ol></div></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="config.js"></script>
@@ -175,6 +182,33 @@ $('sc').onclose=stopCam;document.addEventListener('visibilitychange',()=>{if(doc
 $('photo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;stopCam();$('ask').hidden=true;msg('正在讀取照片。');const u=URL.createObjectURL(f);
  try{const i=new Image();i.src=u;await i.decode();let t='';for(const m of[1600,1000,2600]){t=decode(i,i.naturalWidth,i.naturalHeight,m);if(t)break}t?got(t):msg('照片裡讀不到 QR Code 或條碼。請靠近一點、避開反光再拍一次。')}
  catch(x){msg(x.message?.includes('辨識')?esc(x.message):'這張照片無法讀取，請改用 JPG 或 PNG。')}finally{URL.revokeObjectURL(u)}};
+/* 匯入全球快遞 PDF（過渡做法） */
+const PSRC=[['call','叫件編號','gb'],['from','寄件聯絡人','maker'],['company','收件公司','kol'],['memo','PDF 備註','memo']],PTO=[['','不帶入'],['gb','全球快遞編號'],['maker','製表人'],['owner','叫件負責人'],['kol','藝人/KOL'],['client','客戶'],['memo','備註（不會進 EX）']];
+let pm={},pl=[],pbusy=false;try{pm=JSON.parse(localStorage.getItem('ex-pdf-map'))||{}}catch{}
+const pto=k=>pm[k]??PSRC.find(x=>x[0]===k)[2];
+$('pmap').innerHTML=PSRC.map(([k,l])=>`<label>${l}<select data-k="${k}">${PTO.map(([v,t])=>`<option value="${v}" ${v===pto(k)?'selected':''}>${t}</option>`).join('')}</select></label>`).join('');
+const prow=x=>{const r={no:x.no,date:x.date,person:x.person,addr:x.addr,type:'送件',carrier:'全球快遞',status:NEW};for(const[k]of PSRC){const t=pto(k);if(t&&x[k])r[t]=r[t]?r[t]+' '+x[k]:x[k]}return r};
+// 已有的單號只補空白欄位，不覆寫同事填過的內容
+const fill=(old,n)=>{const r=old?{...old}:{...n};if(old)for(const k of EK)if((r[k]===''||r[k]==null)&&n[k])r[k]=n[k];return[r,old?(EK.some(k=>(old[k]??'')!==(r[k]??''))?'補上空白欄位':'沒有變更'):'新增']};
+function pdraw(){const L=pl.map(x=>{const n=prow(x),o=S.rows.find(r=>key(r)===key(n));return[n,fill(o,n)[1]]});
+ $('plist').innerHTML=L.map(([n,s])=>`<li><b>${esc(n.no)}</b>　${s}<small>${[md(n.date),n.person,n.addr].map(x=>esc(x||'沒有讀到')).join('，')}</small><small>${PTO.filter(([k])=>k&&n[k]).map(([k,t])=>esc(t.replace(/（.*/,'')+'：'+n[k])).join('，')}</small></li>`).join('');
+ const c=L.filter(x=>x[1]!=='沒有變更').length;$('pfoot').hidden=!pl.length;$('pgo').disabled=!c||pbusy;$('pgo').textContent=pbusy?'正在匯入':c?`匯入 ${c} 筆`:'這些單號都已登記'}
+$('pmap').onchange=e=>{pm[e.target.dataset.k]=e.target.value;try{localStorage.setItem('ex-pdf-map',JSON.stringify(pm))}catch{}pdraw()};
+async function pread(files){if(pbusy)return;pl=[];pbusy=true;pdraw();$('pmsg').textContent='正在讀取。';const who=uid,no=[];let bad=0,got=[];
+ let P;try{P=await import('./gb-pdf.js')}catch{pbusy=false;$('pmsg').textContent='讀取程式沒有載入，請重新整理。';return}
+ for(const f of files){try{if(f.size>3e7)throw 0;const x=await P.read(f);if(!x.list.length&&!x.bad)throw 0;got.push(...x.list);bad+=x.bad}catch{no.push(f.name)}}
+ pbusy=false;if(uid!==who)return;pl=[...new Map(got.map(x=>[x.no,x])).values()];
+ const miss=pl.filter(x=>!x.date||!x.person||!x.addr).length;
+ $('pmsg').textContent=[pl.length?`讀到 ${pl.length} 張託運單，請核對後匯入。叫件負責人、案號、客戶、物件和金額要另外補。`:'',miss?`有 ${miss} 張缺少日期、收件人或地址。`:'',bad?`另有 ${bad} 張讀不到完整單號，請手動新增。`:'',no.length?`${no.join('、')} 不是可讀取的全球快遞託運單。`:''].filter(Boolean).join('');pdraw()}
+$('pfile').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)pread(f)};
+const popen=()=>{pl=[];$('pmsg').textContent='';pdraw();if(!$('pdf').open)$('pdf').showModal()};$('opdf').onclick=popen;$('pdf').onclose=()=>{pl=[];$('plist').innerHTML='';$('pmsg').textContent=''};
+const pfiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');
+addEventListener('dragover',e=>{if(pfiles(e))e.preventDefault()});
+addEventListener('drop',e=>{if(!pfiles(e))return;e.preventDefault();if($('app').hidden||pbusy||[...document.querySelectorAll('dialog[open]')].some(d=>d.id!=='pdf'))return;const f=[...e.dataTransfer.files];if(!$('pdf').open)popen();pread(f)});
+$('pgo').onclick=async()=>{if(pbusy)return;pbusy=true;pdraw();const who=uid,left=[];let c=0;
+ for(const x of pl){const n=prow(x);if(B){try{const o=await limitTime(B.upsert(n,fill));if(o.out!=='沒有變更')c++}catch{left.push(x)}if(uid!==who){pbusy=false;return}}
+  else{const i=S.rows.findIndex(r=>key(r)===key(n)),[r,o]=fill(S.rows[i],n);r.updated=Date.now();if(i<0){r.id='r'+S.n++;S.rows.push(r)}else S.rows[i]=r;if(o!=='沒有變更')c++}}
+ pbusy=false;pl=left;draw();if(left.length){pdraw();$('pmsg').textContent=`有 ${left.length} 筆沒有寫入，資料還在這裡，請再按一次匯入。`}else{$('pdf').close();toast(`已匯入 ${c} 筆`)}};
 /* 共用模式：設定雲端專案後，登入的同事使用同一份資料 */
 const why=x=>x?.code==='permission-denied'?'你的帳號沒有權限，請聯絡管理員。':'沒有寫入，請確認網路後再試一次。';
 const limitTime=p=>navigator.onLine===false?Promise.reject({code:'offline'}):Promise.race([p,new Promise((_,n)=>setTimeout(()=>n({code:'timeout'}),12000))]);
@@ -184,7 +218,7 @@ let flushing=false;
 async function flush(){if(flushing||!B||!uid)return;flushing=true;const me=uid;for(const q of[...S.queue]){try{await limitTime(B.upsert(q.e,merge));if(uid!==me)break;S.queue=S.queue.filter(x=>x!==q)}catch{if(uid!==me)break;q.tries++}}flushing=false;if(uid===me){draw();kick()}}
 addEventListener('online',()=>flush());
 const gate=(t,a,b)=>{$('app').hidden=$('acct').hidden=!!t;$('gate').hidden=!t;$('gmsg').textContent=t||'';$('gin').hidden=!a;$('gout').hidden=!b};
-const leave=()=>{uid='';clearTimeout(timer);stopCam();for(const d of document.querySelectorAll('dialog[open]'))d.close();S=blank();undo=null;$('rows').innerHTML=$('cards').innerHTML=$('mlist').innerHTML=''};
+const leave=()=>{uid='';clearTimeout(timer);stopCam();for(const d of document.querySelectorAll('dialog[open]'))d.close();S=blank();undo=null;pl=[];$('rows').innerHTML=$('cards').innerHTML=$('mlist').innerHTML=$('plist').innerHTML=''};
 let mine=[];
 const localRows=()=>{try{return(JSON.parse(localStorage.getItem('ex-test-v2'))?.rows||[]).filter(r=>!r.sample)}catch{return[]}};
 async function cloud(cfg){gate('正在連線。');$('tools').hidden=true;$('dnote').hidden=true;
