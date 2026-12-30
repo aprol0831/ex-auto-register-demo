@@ -37,10 +37,12 @@ details{margin-top:14px}summary{cursor:pointer;min-height:44px;display:flex;alig
 main>details{border-top:1px solid var(--line);margin-top:20px;padding-bottom:40px}ol{list-style:none;padding:0;margin:10px 0;font-size:14px;max-width:760px}li{padding:6px 0;border-bottom:1px solid var(--line)}
 #toast{position:fixed;inset:auto 16px 16px;margin:auto;width:fit-content;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px;z-index:9;display:flex;gap:12px;align-items:center}#toast button{background:none;border:0;text-decoration:underline;color:inherit}
 @media(max-width:700px){.wide{display:none}.scroll{display:none}#cards{display:block;border-top:1px solid var(--line)}.f{grid-template-columns:1fr 1fr}.bar .go,.bar .b{flex:1}.bar input{flex-basis:100%;max-width:none}}
+.hd{justify-content:space-between}#acct{font-size:14px;color:var(--sub)}#gate{padding:28px max(2vw,16px);max-width:640px}.info{color:var(--ink);border-color:var(--line)}#mlist li{display:flex;justify-content:space-between;align-items:center;gap:8px;overflow-wrap:anywhere}#mlist{font-size:16px}
 </style></head><body>
-<header><h1>EX 表單</h1><p class="note">測試版，不使用 API Key。資料只存在這台裝置的瀏覽器。<span id="samp">範例皆為虛構。<button class="link" id="clr">清除範例</button></span></p></header>
-<main>
-<div id="alert" role="alert"></div>
+<header><div class="row hd"><h1>EX 表單</h1><div class="row" id="acct" hidden><span id="who"></span><button id="omem" hidden>成員</button><button id="out">登出</button></div></div><p class="note" id="dnote">測試版，不使用 API Key。資料只存在這台裝置的瀏覽器。<span id="samp">範例皆為虛構。<button class="link" id="clr">清除範例</button></span></p></header>
+<section id="gate" hidden><p id="gmsg" role="status"></p><div class="row"><button class="go" id="gin" hidden>使用 Google 帳號登入</button><button id="gout" hidden>換一個帳號</button></div></section>
+<main id="app" hidden>
+<div id="alert" role="alert"></div><div id="bring" class="row alert info" hidden><span></span><button id="bgo">加入共用表格</button></div>
 <div class="row bar"><button class="go" id="oscan">掃描單號</button><button class="b" id="onew">新增一筆</button><button class="b" id="copy">複製表格</button><input id="q" type="search" placeholder="搜尋" aria-label="搜尋表格"></div>
 <div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
 <div id="cards"></div>
@@ -65,7 +67,9 @@ main>details{border-top:1px solid var(--line);margin-top:20px;padding-bottom:40p
 <div id="ask" class="f" hidden><label class="w">單號<input id="sno" autocomplete="off"></label><label>快遞商<select id="scar"></select></label><div class="row w3"><button class="go" id="sok">登記</button><button id="snot">不登記</button></div></div>
 <details><summary>每筆都帶入相同資料</summary><div class="f" id="pre"></div></details>
 <p class="note">影像只在這台裝置上辨識，不會上傳。</p></div></dialog>
+<dialog id="mem" aria-labelledby="memt"><div class="in"><div class="row top"><h2 id="memt">成員</h2><button data-x>關閉</button></div><p class="note" style="margin:0 0 12px">名單上的人用自己的 Google 帳號登入，就能查看和編輯同一份資料。</p><form class="row" id="mform"><input id="memail" type="email" required placeholder="同事的 Email" aria-label="同事的 Email" style="flex:1"><select id="mrole" aria-label="權限"><option value="member">成員</option><option value="admin">管理員</option></select><button class="go">加入</button></form><p id="merr" role="alert" style="color:var(--bad)"></p><ol id="mlist"></ol></div></dialog>
 <div id="toast" role="status" hidden></div>
+<script src="config.js"></script>
 <script src="zxing.min.js"></script>
 <script>
 {
@@ -93,10 +97,10 @@ function receive(s,e){if(s.queue.some(q=>q.e.eid===e.eid))return['重複通知�
 function retry(s,q){try{const o=apply(s,q.e);s.queue=s.queue.filter(x=>x!==q);return['重試成功',o.join('：')]}catch{q.tries++;return q.tries>=MAX?['重試 3 次仍失敗，已提醒','資料仍保留']:[`第 ${q.tries} 次重試失敗`,'稍後再試']}}
 function reconcile(s){let n=0;for(const o of s.src){const r=s.rows.find(x=>key(x)===key(o));if(!r||r.status!==o.status){const e={...o,eid:'核對-'+key(o)+'-'+o.status};if(s.seen.includes(e.eid))continue;if(!/失敗|忽略/.test(receive(s,e)[0]))n++}}return n}
 /* 畫面 */
-let S=blank(),timer=0,cur=null,undo=null,tt=0;
-const save=()=>{try{localStorage.setItem('ex-test-v2',JSON.stringify(S))}catch{}window.claude?.hot?.snapshot(()=>S)};
+let S=blank(),B=null,uid='',base={},busy=false,timer=0,cur=null,undo=null,tt=0;
+const save=()=>{if(B){if(uid)try{localStorage.setItem('ex-cloud-'+uid,JSON.stringify({pre:S.pre,mean:S.mean,draft:S.draft,queue:S.queue,n:S.n}))}catch{}return}try{localStorage.setItem('ex-test-v2',JSON.stringify(S))}catch{}window.claude?.hot?.snapshot(()=>S)};
 const say=(o,e)=>{S.log.unshift({t:Date.now(),a:`${o[0]}${e?'，'+e.carrier+' '+e.no:''}（${o[1]}）`});S.log=S.log.slice(0,20)};
-const kick=()=>{clearTimeout(timer);if(S.queue.some(q=>q.tries<MAX))timer=setTimeout(()=>{for(const q of S.queue.filter(q=>q.tries<MAX))say(retry(S,q),q.e);draw();kick()},2500)};
+const kick=()=>{clearTimeout(timer);if(B){if(S.queue.some(q=>q.tries<MAX))timer=setTimeout(flush,4000);return}if(S.queue.some(q=>q.tries<MAX))timer=setTimeout(()=>{for(const q of S.queue.filter(q=>q.tries<MAX))say(retry(S,q),q.e);draw();kick()},2500)};
 const toast=(t,b)=>{clearTimeout(tt);$('toast').innerHTML=`<span>${esc(t)}</span>`+(b?'<button id="undo">復原</button>':'');$('toast').hidden=false;tt=setTimeout(()=>$('toast').hidden=true,b?7000:2600)};
 const num=x=>{const n=parseFloat(String(x).replace(/,/g,''));return isNaN(n)?0:n},money=n=>String(Math.round(n*100)/100);
 const val=(r,k,i)=>k==='idx'?i+1:k==='date'?md(r.date):r[k];
@@ -106,13 +110,13 @@ function draw(){const v=view();
  $('rows').innerHTML=v.map(([r,i])=>`<tr data-id="${r.id}" class="${r.id===S.hit?'hit':''}"><td class="st"><button class="${cls(r.status)}" aria-label="編輯第 ${i+1} 列">${esc(r.status)}</button></td>`+C.map(([k,l,need])=>{const x=val(r,k,i);return`<td class="${['addr','item'].includes(k)?'l ':''}${['no','price','actual','idx'].includes(k)?'n ':''}${need&&(x===''||x==null)?'miss':''}"><div title="${esc(x)}">${esc(x)}</div></td>`}).join('')+'</tr>').join('')||'<tr><td colspan="16">沒有資料</td></tr>';
  $('cards').innerHTML=v.map(([r,i])=>`<button class="card ${r.id===S.hit?'hit':''}" data-id="${r.id}"><b>${i+1}．${esc(r.no||'尚無單號')}</b><span class="${cls(r.status)}">${esc(r.status)}</span><span>${[md(r.date),r.person||'收件人未填',r.client||'客戶未填',r.actual!==''?r.actual+' 元':''].filter(Boolean).map(esc).join('，')}</span></button>`).join('')||'<p>沒有資料</p>';
  const t=v.reduce((a,[r])=>a+num(r.actual),0);$('t1').textContent=money(t);$('t2').textContent=money(t*1.05);
- $('samp').hidden=!S.rows.some(r=>r.sample);$('tf').textContent=S.fail?'恢復 EX 寫入':'讓 EX 寫入失敗';
+ $('samp').hidden=!!B||!S.rows.some(r=>r.sample);$('tf').textContent=S.fail?'恢復 EX 寫入':'讓 EX 寫入失敗';
  const dead=S.queue.some(q=>q.tries>=MAX);$('alert').innerHTML=S.queue.length?`<div class="row alert"><span>${S.queue.length} 筆資料${dead?'重試 3 次仍無法寫入，資料已保留。':'等待寫入，會自動重試。'}</span><button id="again">重新寫入</button></div>`:'';
  $('log').innerHTML=S.log.slice(0,6).map(l=>`<li>${fmt(l.t)}　${esc(l.a)}</li>`).join('');save()}
 const show=()=>{const e=[...document.querySelectorAll('.hit')].find(x=>x.offsetParent);e?.scrollIntoView({block:'nearest'})};
 $('head').innerHTML='<th class="st">狀態</th>'+C.map(([k,l])=>`<th class="${k==='price'?'p':k==='actual'?'a':''}">${l}</th>`).join('');
 $('q').oninput=draw;
-$('alert').onclick=e=>{if(e.target.id==='again'){for(const q of[...S.queue])say(retry(S,q),q.e);draw();kick()}};
+$('alert').onclick=e=>{if(e.target.id==='again'){if(B){flush();return}for(const q of[...S.queue])say(retry(S,q),q.e);draw();kick()}};
 /* 編輯 */
 const opt=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('');
 const inp=(p,k,l,c='')=>`<label class="${c}">${l}${k==='type'?`<select id="${p}type">${opt(['送件','取件'])}</select>`:`<input id="${p}${k}" ${k==='date'?'type="date"':'autocomplete="off"'} ${['price','actual'].includes(k)?'inputmode="decimal"':''} ${['maker','owner','client','caseNo','item'].includes(k)?`list="dl-${k}"`:''}>`}</label>`;
@@ -120,7 +124,7 @@ const order=['no','date','type','maker','owner','gb','person','kol','caseNo','ad
 $('fields').innerHTML=order.map(k=>inp('e-',k,C.find(c=>c[0]===k)[1],k==='addr'?'w3':k==='item'?'w':'')).join('')+['maker','owner','client','caseNo','item'].map(k=>`<datalist id="dl-${k}"></datalist>`).join('');
 $('e-carrier').innerHTML=$('scar').innerHTML=opt(CAR);$('e-status').innerHTML=opt(ALL);
 const EK=[...D,'carrier','status','memo'],read=()=>Object.fromEntries(EK.map(k=>[k,$('e-'+k).value.trim()]));
-function edit(id,draft){const r=S.rows.find(x=>x.id===id);cur=r?r.id:null;const v=draft||r||{date:iso(Date.now()),type:'送件',carrier:CAR[0],status:NEW,maker:S.pre.maker,owner:S.pre.owner};
+function edit(id,draft){const r=S.rows.find(x=>x.id===id);base=r?{...r}:{};cur=r?r.id:null;const v=draft||r||{date:iso(Date.now()),type:'送件',carrier:CAR[0],status:NEW,maker:S.pre.maker,owner:S.pre.owner};
  for(const k of EK)$('e-'+k).value=v[k]??'';
  for(const k of['maker','owner','client','caseNo','item'])$('dl-'+k).innerHTML=[...new Set(S.rows.map(x=>x[k]).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('');
  $('edt').textContent=r?`編輯第 ${S.rows.indexOf(r)+1} 列`:'新增一筆';$('del').hidden=!r;$('prev').hidden=!!r||!S.rows.length;$('err').textContent='';
@@ -130,15 +134,16 @@ $('form').oninput=()=>{S.draft={id:cur,v:read()};save()};
 $('ed').onclose=()=>{S.draft=null;save()};
 for(const b of document.querySelectorAll('[data-x]'))b.onclick=()=>b.closest('dialog').close();
 $('prev').onclick=()=>{const p=S.rows.findLast(r=>r.caseNo||r.client||r.item);if(p)for(const k of['caseNo','client','item'])$('e-'+k).value=p[k]??'';$('form').oninput()};
-$('form').onsubmit=e=>{e.preventDefault();const v=read();v.no=v.no.replace(/\s/g,'').toUpperCase();
+$('form').onsubmit=async e=>{e.preventDefault();if(busy)return;const v=read();v.no=v.no.replace(/\s/g,'').toUpperCase();
  const bad=['price','actual'].find(k=>v[k]&&!/^\d[\d,]*(\.\d+)?$/.test(v[k]));
  if(bad){$('err').textContent='價格與實際金額請填數字。';$('e-'+bad).focus();return}
  if(v.no&&S.rows.some(r=>r.id!==cur&&key(r)===key(v))){$('err').textContent='這個單號已經在表格裡。';$('e-no').focus();return}
  if(!cur&&!D.some(k=>!['date','type','maker','owner'].includes(k)&&v[k])){$('err').textContent='請至少填一個欄位，例如託運單號或收件人。';return}
+ if(B){busy=true;$('err').textContent='';try{S.hit=await limitTime(B.save(cur,base,v));$('q').value='';$('ed').close();draw();show();toast('已儲存')}catch(x){$('err').textContent=x.code==='duplicate'?'這個單號已經在表格裡。':x.code==='gone'?'這一列剛被同事刪除，請關閉後重新新增。':why(x)}finally{busy=false}return}
  const at=Date.now();let r=S.rows.find(x=>x.id===cur);if(!r){r={id:'r'+S.n++};S.rows.push(r)}
  Object.assign(r,v,{updated:at});S.hit=r.id;$('q').value='';$('ed').close();draw();show();toast('已儲存')};
-$('del').onclick=()=>{const i=S.rows.findIndex(x=>x.id===cur);undo={i,r:S.rows.splice(i,1)[0]};$('ed').close();draw();toast('已刪除一列',1)};
-$('toast').onclick=e=>{if(e.target.id==='undo'&&undo){S.rows.splice(undo.i,0,undo.r);undo=null;$('toast').hidden=true;draw()}};
+$('del').onclick=async()=>{if(B){const r=S.rows.find(x=>x.id===cur);if(!r)return;try{await limitTime(B.remove(r.id));undo={r};$('ed').close();toast('已刪除一列',1)}catch(x){$('err').textContent=why(x)}return}const i=S.rows.findIndex(x=>x.id===cur);undo={i,r:S.rows.splice(i,1)[0]};$('ed').close();draw();toast('已刪除一列',1)};
+$('toast').onclick=async e=>{if(e.target.id==='undo'&&undo){if(B){const r=undo.r;undo=null;try{await limitTime(B.restore(r));toast('已復原')}catch(x){undo={r};toast(why(x),1)}return}S.rows.splice(undo.i,0,undo.r);undo=null;$('toast').hidden=true;draw()}};
 $('clr').onclick=()=>{const g=S.rows.filter(r=>r.sample).map(key);S.rows=S.rows.filter(r=>!r.sample);S.src=S.src.filter(o=>!g.includes(key(o)));S.last=null;draw()};
 $('copy').onclick=async()=>{const c=x=>{x=String(x??'').replace(/[\t\r\n]+/g,' ');return/^[=+\-@]/.test(x)?"'"+x:x},v=view();if(!v.length)return toast('沒有資料可以複製');
  try{await navigator.clipboard.writeText(v.map(([r,i])=>C.map(([k])=>c(val(r,k,i))).join('\t')).join('\n'));toast(`已複製 ${v.length} 列，可以貼到 EX 的 A 欄`)}catch{toast('瀏覽器不允許複製')}};
@@ -153,7 +158,7 @@ const Z=()=>{if(!window.ZXing)throw Error('辨識程式沒有載入，請重新�
 function decode(src,w,h,max){const k=Math.min(1,max/Math.max(w,h));cv.width=Math.round(w*k);cv.height=Math.round(h*k);const g=cv.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(src,0,0,cv.width,cv.height);const R=Z();try{return R.decodeWithState(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(cv)))).getText()}catch{return''}finally{R.reset()}}
 const msg=(h,r)=>{raw=r||'';$('smsg').innerHTML=`<p style="margin:12px 0 0">${h}</p>`+(r?`<details><summary>讀到的內容</summary><div class="raw">${esc(r)}</div><button id="cpraw">複製讀到的內容</button></details>`:'')};
 $('smsg').onclick=async e=>{if(e.target.id==='cpraw')try{await navigator.clipboard.writeText(raw);e.target.textContent='已複製'}catch{e.target.textContent='無法複製，請長按文字'}};
-function record(car,no,r){const at=Date.now(),e={...S.pre,date:iso(at),carrier:car,no,status:S.mean||NEW,at,eid:`掃描-${car}-${no}-${S.n++}`},o=receive(S,e);say(o,e);$('q').value='';draw();show();kick();msg(`<b>${esc(o[0])}</b>：${esc(car)} ${esc(no)}`,r);navigator.vibrate?.(80)}
+async function record(car,no,r){const at=Date.now(),e={...S.pre,date:iso(at),carrier:car,no,status:S.mean||NEW,at,eid:`掃描-${car}-${no}-${S.n++}`};if(B)msg('正在登記。');const o=B?await push(e):receive(S,e);say(o,e);$('q').value='';draw();show();kick();msg(`<b>${esc(o[0])}</b>：${esc(car)} ${esc(no)}`,r);navigator.vibrate?.(80)}
 function got(t){const n=find(t);if(n.length===1){record(...n[0],t);return true}
  stopCam();const g=n[0]?.[1]||(/^[A-Za-z0-9-]{6,30}$/.test(t.trim())?t.trim():'');$('sno').value=g;$('scar').value=n[0]?.[0]||CAR[0];$('ask').hidden=false;msg(n.length>1?`讀到 ${n.length} 個單號，請確認要登記哪一個。`:g?'讀到一組編號，請確認是不是單號。':'<b>這個碼裡沒有看得懂的單號。</b>請補上單號，或改掃單號旁的條碼。',t);return false}
 $('sok').onclick=()=>{const v=$('sno').value.replace(/\s/g,'').toUpperCase();if(!v){$('sno').focus();return}$('ask').hidden=true;record($('scar').value,v,raw)};
@@ -170,6 +175,35 @@ $('sc').onclose=stopCam;document.addEventListener('visibilitychange',()=>{if(doc
 $('photo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;stopCam();$('ask').hidden=true;msg('正在讀取照片。');const u=URL.createObjectURL(f);
  try{const i=new Image();i.src=u;await i.decode();let t='';for(const m of[1600,1000,2600]){t=decode(i,i.naturalWidth,i.naturalHeight,m);if(t)break}t?got(t):msg('照片裡讀不到 QR Code 或條碼。請靠近一點、避開反光再拍一次。')}
  catch(x){msg(x.message?.includes('辨識')?esc(x.message):'這張照片無法讀取，請改用 JPG 或 PNG。')}finally{URL.revokeObjectURL(u)}};
+/* 共用模式：設定雲端專案後，登入的同事使用同一份資料 */
+const why=x=>x?.code==='permission-denied'?'你的帳號沒有權限，請聯絡管理員。':'沒有寫入，請確認網路後再試一次。';
+const limitTime=p=>navigator.onLine===false?Promise.reject({code:'offline'}):Promise.race([p,new Promise((_,n)=>setTimeout(()=>n({code:'timeout'}),12000))]);
+const merge=(old,e)=>{const t=blank();if(old)t.rows=[{...old}];const out=apply(t,e);return[t.rows[0],out]};
+async function push(e){try{const x=await limitTime(B.upsert(e,merge));S.hit=x.id;return x.out}catch(x){S.queue.push({e,tries:0});return['還沒寫入，已保留在這台裝置',why(x)]}}
+let flushing=false;
+async function flush(){if(flushing||!B||!uid)return;flushing=true;const me=uid;for(const q of[...S.queue]){try{await limitTime(B.upsert(q.e,merge));if(uid!==me)break;S.queue=S.queue.filter(x=>x!==q)}catch{if(uid!==me)break;q.tries++}}flushing=false;if(uid===me){draw();kick()}}
+addEventListener('online',()=>flush());
+const gate=(t,a,b)=>{$('app').hidden=$('acct').hidden=!!t;$('gate').hidden=!t;$('gmsg').textContent=t||'';$('gin').hidden=!a;$('gout').hidden=!b};
+const leave=()=>{uid='';clearTimeout(timer);stopCam();for(const d of document.querySelectorAll('dialog[open]'))d.close();S=blank();undo=null;$('rows').innerHTML=$('cards').innerHTML=$('mlist').innerHTML=''};
+let mine=[];
+const localRows=()=>{try{return(JSON.parse(localStorage.getItem('ex-test-v2'))?.rows||[]).filter(r=>!r.sample)}catch{return[]}};
+async function cloud(cfg){gate('正在連線。');$('tools').hidden=true;$('dnote').hidden=true;
+ let M;try{M=await import('./cloud.js')}catch{gate('程式沒有載入，請重新整理。');return}
+ B=M.connect(cfg,{
+  out(){leave();gate(/Line\//i.test(navigator.userAgent)?'Google 不允許在 LINE 裡登入，請用 Safari 或 Chrome 開啟這個網址。':'請先登入，才能查看 EX 表單。',true)},
+  wait(){leave();gate('正在確認權限。')},
+  denied(m){leave();gate(`${m} 還沒有開通。請管理員把這個 Email 加入成員，加入後這裡會自動更新。`,false,true)},
+  in(m,u,admin){uid=u;S=blank();try{const l=JSON.parse(localStorage.getItem('ex-cloud-'+u));if(l)S={...S,...l}}catch{}gate('');$('who').textContent=m;$('omem').hidden=!admin;const f=S.draft;draw();kick();mine=localRows();$('bring').hidden=!mine.length;$('bring').firstElementChild.textContent=`這台裝置有 ${mine.length} 筆先前登記的資料。`;if(f&&!f.id)edit(null,f.v)},
+  rows(r){S.rows=r;draw()},
+  members(l){$('mlist').innerHTML=l.map(x=>`<li><span>${esc(x.email)}${x.role==='admin'?'（管理員）':''}</span>${x.email===$('who').textContent?'':`<button data-e="${esc(x.email)}">移除</button>`}</li>`).join('')},
+  error(){toast('暫時無法更新資料，請確認網路後重新整理。')}})}
+$('gin').onclick=async()=>{try{await B.login()}catch(x){if(!/closed|cancelled/.test(x.code||''))$('gmsg').textContent=x.code==='auth/popup-blocked'?'登入視窗被瀏覽器擋住，請允許彈出視窗後再試。':x.code==='auth/unauthorized-domain'?'這個網址還沒加入 Firebase 的授權網域。':'登入沒有成功，請再試一次。'}};
+$('out').onclick=$('gout').onclick=()=>{if(S.queue.length&&!$('out').dataset.sure){$('out').dataset.sure=1;$('out').textContent='仍有資料未寫入，確定登出';return}delete $('out').dataset.sure;$('out').textContent='登出';B.logout()};
+$('omem').onclick=()=>{$('merr').textContent='';$('mem').showModal()};
+$('mform').onsubmit=async e=>{e.preventDefault();const m=$('memail').value.trim().toLowerCase();if(m===$('who').textContent){$('merr').textContent='你已經是管理員。';return}try{await limitTime(B.addMember(m,$('mrole').value));$('memail').value='';$('merr').textContent=''}catch(x){$('merr').textContent=why(x)}};
+$('mlist').onclick=async e=>{const b=e.target,m=b.dataset.e;if(!m)return;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='確定移除';return}try{await limitTime(B.removeMember(m))}catch(x){$('merr').textContent=why(x)}};
+$('bgo').onclick=async()=>{$('bgo').disabled=true;let left=[];for(const r of mine){try{if(r.no)await limitTime(B.upsert({...r,at:Date.now(),eid:'帶入'+r.id},merge));else await limitTime(B.save(null,{},r))}catch{left.push(r)}}
+ try{const o=JSON.parse(localStorage.getItem('ex-test-v2'));o.rows=o.rows.filter(r=>r.sample||left.some(x=>x.id===r.id));localStorage.setItem('ex-test-v2',JSON.stringify(o))}catch{}mine=left;$('bgo').disabled=false;$('bring').hidden=!left.length;toast(left.length?`有 ${left.length} 筆沒有寫入，請再試一次`:'已加入共用表格')};
 /* 測試工具 */
 const demo=(i,st,at)=>({carrier:CAR[(i-1)%3],no:[String(7000000000+i),'SF'+String(i).padStart(13,'0'),'LM'+String(i).padStart(8,'0')][(i-1)%3],date:iso(at),maker:'小安',owner:i%2?'小平':'小樂',type:'送件',person:'範例收件人'+i,kol:i%3?'':'範例 KOL',addr:`臺北市範例路 ${i} 號`,caseNo:'T00101',client:i%2?'範例品牌甲':'範例品牌乙',item:i%2?'試用組':'活動禮盒',price:'80',actual:String([80,90,130][i%3]),status:st,at});
 const send=e=>{S.last=e;const o=receive(S,e);say(o,e);toast(o[0]);draw();show();kick()};
@@ -195,6 +229,6 @@ function seed(){S=blank();const n=Date.now();[[1,ST[3],2],[2,ST[3],1],[3,ST[1],0
 function old(){try{const o=JSON.parse(localStorage.getItem('ex-test-v1'));for(const r of o?.rows||[]){if(/-(TEST|SAMPLE)-/.test(r.oid))continue;const x={id:'r'+S.n++,carrier:r.carrier,status:ALL.includes(r.status)?r.status:NEW,updated:r.updated,memo:r.memo||''};for(const k of D)x[k]='';Object.assign(x,{no:r.oid,date:iso(r.created||r.updated),owner:r.handler||'',addr:r.dest||'',client:r.brand||'',actual:r.fee||''});S.rows.push(x)}}catch{}}
 const ok=d=>d&&Array.isArray(d.rows)&&Array.isArray(d.queue)&&d.pre;
 function start(d){let l=null;try{l=JSON.parse(localStorage.getItem('ex-test-v2'))}catch{}if(ok(d))S={...blank(),...d};else if(ok(l))S={...blank(),...l};else{seed();old()}const f=S.draft;draw();kick();if(f)edit(f.id,f.v)}
-window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+if(window.EX_CONFIG)cloud(window.EX_CONFIG);else{$('app').hidden=false;window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data)}
 }
 </script></body></html>
