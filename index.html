@@ -39,12 +39,13 @@ main>details{border-top:1px solid var(--line);margin-top:20px;padding-bottom:40p
 @media(max-width:700px){.wide{display:none}.scroll{display:none}#cards{display:block;border-top:1px solid var(--line)}.f{grid-template-columns:1fr 1fr}.bar .go,.bar .b{flex:1}.bar input{flex-basis:100%;max-width:none}}
 .hd{justify-content:space-between}#acct{font-size:14px;color:var(--sub)}#gate{padding:28px max(2vw,16px);max-width:640px}.info{color:var(--ink);border-color:var(--line)}#mlist li{display:flex;justify-content:space-between;align-items:center;gap:8px;overflow-wrap:anywhere}#mlist{font-size:16px}
 #plist{padding-left:1.4em;overflow-wrap:anywhere}#plist li{margin:0 0 10px}.kol{margin-top:6px}.kol input{flex:1;min-width:150px}#plist small{display:block;color:var(--sub);font-size:14px}
+.combo{position:relative;display:block}.combo input{width:100%;margin-top:3px}.menu{position:absolute;z-index:5;left:0;right:0;top:100%;margin:2px 0 0;padding:4px;max-height:236px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px #0002;list-style:none}.menu li{padding:10px;border-radius:4px;cursor:pointer;color:var(--ink);font-size:16px;font-weight:400;overflow-wrap:anywhere}.menu li[aria-selected=true],.menu li:hover{background:#e8eefc}.menu .g{padding:6px 10px 2px;font-size:13px;color:var(--sub);cursor:default;background:none}#ptab{display:block;margin:0 0 12px}
 </style></head><body>
 <header><div class="row hd"><h1>EX 表單</h1><div class="row" id="acct" hidden><span id="who"></span><button id="omem" hidden>成員</button><button id="out">登出</button></div></div><p class="note" id="dnote">測試版，不使用 API Key。資料只存在這台裝置的瀏覽器。<span id="samp">範例皆為虛構。<button class="link" id="clr">清除範例</button></span></p></header>
 <section id="gate" hidden><p id="gmsg" role="status"></p><div class="row"><button class="go" id="gin" hidden>使用 Google 帳號登入</button><button id="gout" hidden>換一個帳號</button></div></section>
 <main id="app" hidden>
 <div id="alert" role="alert"></div><div id="bring" class="row alert info" hidden><span></span><button id="bgo">加入共用表格</button></div>
-<div class="row bar"><button class="go" id="oscan">掃描單號</button><button class="b" id="opdf">匯入 PDF</button><button class="b" id="onew">新增一筆</button><button class="b" id="copy">複製表格</button><input id="q" type="search" placeholder="搜尋" aria-label="搜尋表格"></div>
+<div class="row bar"><button class="go" id="oscan">掃描單號</button><button class="b" id="opdf">匯入檔案</button><button class="b" id="onew">新增一筆</button><button class="b" id="copy">複製表格</button><button class="b" id="xls">下載 Excel</button><input id="q" type="search" placeholder="搜尋" aria-label="搜尋表格"></div>
 <div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
 <div id="cards"></div>
 <div class="sum"><span>合計 <span id="t1"></span></span><span>含 5% 稅 <span id="t2"></span></span></div>
@@ -59,7 +60,7 @@ main>details{border-top:1px solid var(--line);margin-top:20px;padding-bottom:40p
 <hr><p class="note" style="margin:0 0 10px">以下不會出現在 EX 表格裡。</p>
 <div class="f"><label>快遞商<select id="e-carrier"></select></label><label>狀態<select id="e-status"></select></label><label>備註<input id="e-memo" autocomplete="off"></label></div>
 <p id="err" role="alert" style="color:var(--bad);margin:10px 0 0"></p>
-<div class="row foot"><button type="button" id="del">刪除</button><button class="go">儲存</button></div></form></dialog>
+<div class="row foot"><button type="button" id="del">刪除</button><button id="next" value="next">儲存並填下一筆</button><button class="go">儲存</button></div></form></dialog>
 <dialog id="sc" aria-labelledby="sct"><div class="in"><div class="row top"><h2 id="sct">掃描單號</h2><button data-x>關閉</button></div>
 <div class="row seg" id="mean" role="group" aria-label="掃描用途"><button data-m="">登記新單</button><button data-m="已送達">標示已送達</button></div>
 <div id="cam" hidden><video id="video" playsinline muted></video><i></i></div>
@@ -68,10 +69,10 @@ main>details{border-top:1px solid var(--line);margin-top:20px;padding-bottom:40p
 <div id="ask" class="f" hidden><label class="w">單號<input id="sno" autocomplete="off"></label><label>快遞商<select id="scar"></select></label><div class="row w3"><button class="go" id="sok">登記</button><button id="snot">不登記</button></div></div>
 <details><summary>每筆都帶入相同資料</summary><div class="f" id="pre"></div></details>
 <p class="note">影像只在這台裝置上辨識，不會上傳。</p></div></dialog>
-<dialog id="pdf" aria-labelledby="pdft"><div class="in"><div class="row top"><h2 id="pdft">匯入全球快遞 PDF</h2><button data-x>關閉</button></div>
-<p class="note" style="margin:0 0 12px">過渡做法：在全球快遞官網下載託運單 PDF，再選檔或拖進來。PDF 只在這台裝置讀取，不會上傳。</p>
-<label class="file go" style="color:#fff">選擇 PDF<input type="file" id="pfile" accept="application/pdf,.pdf" multiple></label>
-<p id="pmsg" role="status"></p><ol id="plist"></ol>
+<dialog id="pdf" aria-labelledby="pdft"><div class="in"><div class="row top"><h2 id="pdft">匯入檔案</h2><button data-x>關閉</button></div>
+<p class="note" style="margin:0 0 12px">可以選 EX 格式的 Excel（.xlsx），或從全球快遞官網下載的託運單 PDF（過渡做法），也可以直接拖進來。檔案只在這台裝置讀取，不會上傳。</p>
+<label class="file go" style="color:#fff">選擇檔案<input type="file" id="pfile" accept="application/pdf,.pdf,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple></label>
+<p id="pmsg" role="status"></p><label id="ptab" hidden>工作表<select id="psel"></select></label><ol id="plist"></ol>
 <div class="row foot" id="pfoot" hidden><button class="go" id="pgo"></button></div></div></dialog>
 <dialog id="mem" aria-labelledby="memt"><div class="in"><div class="row top"><h2 id="memt">成員</h2><button data-x>關閉</button></div><p class="note" style="margin:0 0 12px">名單上的人用自己的 Google 帳號登入，就能查看和編輯同一份資料。</p><form class="row" id="mform"><input id="memail" type="email" required placeholder="同事的 Email" aria-label="同事的 Email" style="flex:1"><select id="mrole" aria-label="權限"><option value="member">成員</option><option value="admin">管理員</option></select><button class="go">加入</button></form><p id="merr" role="alert" style="color:var(--bad)"></p><ol id="mlist"></ol></div></dialog>
 <div id="toast" role="status" hidden></div>
@@ -83,7 +84,7 @@ const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=
 const pad=n=>String(n).padStart(2,'0'),fmt=t=>{const d=new Date(t);return`${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`},iso=t=>{const d=new Date(t);return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`},md=s=>{const m=/^\d+-(\d+)-(\d+)$/.exec(s||'');return m?`${+m[1]}月${+m[2]}日`:s||''};
 /* EX 的 A 到 O 欄，順序與公司表格相同；need 為空白時標色 */
 const C=[['idx','編號'],['gb','全球快遞編號'],['date','日期'],['maker','製表人',1],['owner','叫件負責人',1],['no','託運單號',1],['type','叫件類別'],['person','收件/取件人',1],['kol','藝人/KOL'],['addr','收件/取件地址',1],['caseNo','案號'],['client','客戶',1],['item','物件',1],['price','價格',1],['actual','實際金額',1]];
-const D=C.slice(1).map(c=>c[0]),CAR=['全球快遞','順豐','Lalamove'],NEW='已登記',ST=['叫件成功','已取件','配送中','已送達'],ALL=[NEW,...ST,'已取消'],MAX=3;
+const D=C.slice(1).map(c=>c[0]),CAR=['全球快遞','順豐','Lalamove','其他'],NEW='已登記',ST=['叫件成功','已取件','配送中','已送達'],ALL=[NEW,...ST,'已取消'],MAX=3;
 const blank=()=>({rows:[],seen:[],queue:[],log:[],src:[],last:null,n:1,fail:false,hit:null,pre:{maker:'',owner:'',type:'送件',caseNo:'',client:'',item:''},mean:'',draft:null});
 const key=e=>e.carrier+'|'+e.no;
 /* 登記規則：掃描、模擬與檢查共用 */
@@ -109,11 +110,11 @@ const say=(o,e)=>{S.log.unshift({t:Date.now(),a:`${o[0]}${e?'，'+e.carrier+' '+
 const kick=()=>{clearTimeout(timer);if(B){if(S.queue.some(q=>q.tries<MAX))timer=setTimeout(flush,4000);return}if(S.queue.some(q=>q.tries<MAX))timer=setTimeout(()=>{for(const q of S.queue.filter(q=>q.tries<MAX))say(retry(S,q),q.e);draw();kick()},2500)};
 const toast=(t,b)=>{clearTimeout(tt);$('toast').innerHTML=`<span>${esc(t)}</span>`+(b?'<button id="undo">復原</button>':'');$('toast').hidden=false;tt=setTimeout(()=>$('toast').hidden=true,b?7000:2600)};
 const num=x=>{const n=parseFloat(String(x).replace(/,/g,''));return isNaN(n)?0:n},money=n=>String(Math.round(n*100)/100);
-const val=(r,k,i)=>k==='idx'?i+1:k==='date'?md(r.date):r[k];
+const val=(r,k,i)=>k==='idx'?(r.idx==='-'?'':r.idx||i+1):k==='date'?md(r.date):r[k];
 const view=()=>{const q=$('q').value.trim().toLowerCase();return S.rows.map((r,i)=>[r,i]).filter(([r])=>!q||[...D.map(k=>k==='date'?md(r.date):r[k]),r.carrier,r.status,r.memo].join(' ').toLowerCase().includes(q))};
 const cls=s=>s===ST[3]?'done':s==='已取消'?'void':'';
 function draw(){const v=view();
- $('rows').innerHTML=v.map(([r,i])=>`<tr data-id="${r.id}" class="${r.id===S.hit?'hit':''}"><td class="st"><button class="${cls(r.status)}" aria-label="編輯第 ${i+1} 列">${esc(r.status)}</button></td>`+C.map(([k,l,need])=>{const x=val(r,k,i);return`<td class="${['addr','item'].includes(k)?'l ':''}${['no','price','actual','idx'].includes(k)?'n ':''}${need&&(x===''||x==null)?'miss':''}"><div title="${esc(x)}">${esc(x)}</div></td>`}).join('')+'</tr>').join('')||'<tr><td colspan="16">沒有資料</td></tr>';
+ $('rows').innerHTML=v.map(([r,i])=>`<tr data-id="${r.id}" class="${r.id===S.hit?'hit':''}"><td class="st"><button class="${cls(r.status)}" aria-label="編輯第 ${i+1} 列">${esc(r.status)}</button></td>`+C.map(([k,l,need])=>{const x=val(r,k,i);return`<td class="${['addr','item'].includes(k)?'l ':''}${['no','price','actual','idx'].includes(k)?'n ':''}${need&&(x===''||x==null)||/^…|…$/.test(x)?'miss':''}"><div title="${esc(x)}">${esc(x)}</div></td>`}).join('')+'</tr>').join('')||'<tr><td colspan="16">沒有資料</td></tr>';
  $('cards').innerHTML=v.map(([r,i])=>`<button class="card ${r.id===S.hit?'hit':''}" data-id="${r.id}"><b>${i+1}．${esc(r.no||'尚無單號')}</b><span class="${cls(r.status)}">${esc(r.status)}</span><span>${[md(r.date),r.person||'收件人未填',r.client||'客戶未填',r.actual!==''?r.actual+' 元':''].filter(Boolean).map(esc).join('，')}</span></button>`).join('')||'<p>沒有資料</p>';
  const t=v.reduce((a,[r])=>a+num(r.actual),0);$('t1').textContent=money(t);$('t2').textContent=money(t*1.05);
  $('samp').hidden=!!B||!S.rows.some(r=>r.sample);$('tf').textContent=S.fail?'恢復 EX 寫入':'讓 EX 寫入失敗';
@@ -125,29 +126,52 @@ $('q').oninput=draw;
 $('alert').onclick=e=>{if(e.target.id==='again'){if(B){flush();return}for(const q of[...S.queue])say(retry(S,q),q.e);draw();kick()}};
 /* 編輯 */
 const opt=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('');
-const inp=(p,k,l,c='')=>`<label class="${c}">${l}${k==='type'?`<select id="${p}type">${opt(['送件','取件'])}</select>`:`<input id="${p}${k}" ${k==='date'?'type="date"':'autocomplete="off"'} ${['price','actual'].includes(k)?'inputmode="decimal"':''} ${['maker','owner','client','caseNo','item'].includes(k)?`list="dl-${k}"`:''}>`}</label>`;
+const PICK=['maker','owner','person','kol','addr','caseNo','client','item'];
+const inp=(p,k,l,c='')=>`<label class="${c}">${l}${k==='type'?`<select id="${p}type">${opt(['送件','取件'])}</select>`:`<input id="${p}${k}" ${k==='date'?'type="date"':'autocomplete="off"'} ${['price','actual'].includes(k)?'inputmode="decimal"':''} ${PICK.includes(k)?`role="combobox" aria-expanded="false" aria-autocomplete="list" data-pick="${k}"`:''}>`}</label>`;
 const order=['no','date','type','maker','owner','gb','person','kol','caseNo','addr','client','item','price','actual'];
-$('fields').innerHTML=order.map(k=>inp('e-',k,C.find(c=>c[0]===k)[1],k==='addr'?'w3':k==='item'?'w':'')).join('')+['maker','owner','client','caseNo','item'].map(k=>`<datalist id="dl-${k}"></datalist>`).join('');
+$('fields').innerHTML=order.map(k=>inp('e-',k,C.find(c=>c[0]===k)[1],k==='addr'?'w3':k==='item'?'w':'')).join('');
 $('e-carrier').innerHTML=$('scar').innerHTML=opt(CAR);$('e-status').innerHTML=opt(ALL);
 const EK=[...D,'carrier','status','memo'],read=()=>Object.fromEntries(EK.map(k=>[k,$('e-'+k).value.trim()]));
-function edit(id,draft){const r=S.rows.find(x=>x.id===id);base=r?{...r}:{};cur=r?r.id:null;const v=draft||r||{date:iso(Date.now()),type:'送件',carrier:CAR[0],status:NEW,maker:S.pre.maker,owner:S.pre.owner};
+function edit(id,draft){const r=S.rows.find(x=>x.id===id);base=r?{...r}:{};cur=r?r.id:null;const v=draft||r||{date:iso(Date.now()),type:'送件',carrier:S.car||CAR[0],status:NEW,maker:S.pre.maker||S.rows.at(-1)?.maker,owner:S.pre.owner};
  for(const k of EK)$('e-'+k).value=v[k]??'';
- for(const k of['maker','owner','client','caseNo','item'])$('dl-'+k).innerHTML=[...new Set(S.rows.map(x=>x[k]).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('');
- $('edt').textContent=r?`編輯第 ${S.rows.indexOf(r)+1} 列`:'新增一筆';$('del').hidden=!r;$('prev').hidden=!!r||!S.rows.length;$('err').textContent='';
+ $('edt').textContent=r?`編輯第 ${S.rows.indexOf(r)+1} 列`:'新增一筆';$('del').hidden=!r;$('prev').hidden=!!r||!S.rows.length;$('next').hidden=!!r;$('err').textContent='';
  if(!$('ed').open)$('ed').showModal()}
 const click=e=>{const id=e.target.closest('[data-id]')?.dataset.id;if(id)edit(id)};$('rows').onclick=$('cards').onclick=click;$('onew').onclick=()=>edit(null);
-$('form').oninput=()=>{S.draft={id:cur,v:read()};save()};
+$('form').oninput=e=>{if(e?.target?.id==='e-no'){const n=e.target.value.replace(/\s/g,'').toUpperCase();if(/^SF\d/.test(n))$('e-carrier').value='順豐';else if(/^7\d{9}$/.test(n))$('e-carrier').value='全球快遞'}S.draft={id:cur,v:read()};save()};
 $('ed').onclose=()=>{S.draft=null;save()};
 for(const b of document.querySelectorAll('[data-x]'))b.onclick=()=>b.closest('dialog').close();
 $('prev').onclick=()=>{const p=S.rows.findLast(r=>r.caseNo||r.client||r.item);if(p)for(const k of['caseNo','client','item'])$('e-'+k).value=p[k]??'';$('form').oninput()};
-$('form').onsubmit=async e=>{e.preventDefault();if(busy)return;const v=read();v.no=v.no.replace(/\s/g,'').toUpperCase();
+$('form').onsubmit=async e=>{e.preventDefault();if(busy)return;const more=!cur&&e.submitter?.value==='next',v=read();v.no=v.no.replace(/\s/g,'').toUpperCase();
  const bad=['price','actual'].find(k=>v[k]&&!/^\d[\d,]*(\.\d+)?$/.test(v[k]));
  if(bad){$('err').textContent='價格與實際金額請填數字。';$('e-'+bad).focus();return}
  if(v.no&&S.rows.some(r=>r.id!==cur&&key(r)===key(v))){$('err').textContent='這個單號已經在表格裡。';$('e-no').focus();return}
  if(!cur&&!D.some(k=>!['date','type','maker','owner'].includes(k)&&v[k])){$('err').textContent='請至少填一個欄位，例如託運單號或收件人。';return}
- if(B){busy=true;$('err').textContent='';try{S.hit=await limitTime(B.save(cur,base,v));$('q').value='';$('ed').close();draw();show();toast('已儲存')}catch(x){$('err').textContent=x.code==='duplicate'?'這個單號已經在表格裡。':x.code==='gone'?'這一列剛被同事刪除，請關閉後重新新增。':why(x)}finally{busy=false}return}
+ if(B){busy=true;$('err').textContent='';try{S.hit=await limitTime(B.save(cur,base,v));$('q').value='';after(v,more)}catch(x){$('err').textContent=x.code==='duplicate'?'這個單號已經在表格裡。':x.code==='gone'?'這一列剛被同事刪除，請關閉後重新新增。':why(x)}finally{busy=false}return}
  const at=Date.now();let r=S.rows.find(x=>x.id===cur);if(!r){r={id:'r'+S.n++};S.rows.push(r)}
- Object.assign(r,v,{updated:at});S.hit=r.id;$('q').value='';$('ed').close();draw();show();toast('已儲存')};
+ Object.assign(r,v,{updated:at});S.hit=r.id;$('q').value='';after(v,more)};
+// 連續輸入：保留日期、製表人、負責人、案號、客戶、物件和快遞商
+function after(v,more){if(!cur)S.car=v.carrier;$('ed').close();draw();show();toast('已儲存');if(more){edit(null,{...Object.fromEntries(['date','type','maker','owner','caseNo','client','item','carrier'].map(k=>[k,v[k]])),status:NEW});$('ed').scrollTop=0;$('e-no').focus()}}
+/* 下拉選單：用過的內容，最近的在前；選了收件人先列出對應的地址和藝人 */
+const uniq=(rows,k)=>[...new Set(rows.map(r=>r[k]).filter(x=>x&&!/^…|…$/.test(x)))];
+function picks(el){const k=el.dataset.pick,p=el.id.slice(0,2),at=x=>$(p+x)?.value.trim(),all=[...S.rows].reverse(),t=el.dataset.typed?el.value.trim().toLowerCase():'';
+ const rel={addr:'person',kol:'person',client:'caseNo',item:'caseNo',person:'kol'}[k],w=rel&&at(rel),near=w?uniq(all.filter(r=>r[rel]===w),k):[],f=x=>!t||x.toLowerCase().includes(t);
+ return{near:near.filter(f).slice(0,20),rest:uniq(all,k).filter(x=>!near.includes(x)&&f(x)).slice(0,near.length?20:40),w}}
+let menu=null,mel=null,mi=-1;
+const shut=()=>{menu?.remove();mel?.setAttribute('aria-expanded','false');mel?.removeAttribute('aria-activedescendant');menu=mel=null;mi=-1};
+function pop(el){const o=picks(el);shut();if(!o.near.length&&!o.rest.length)return;mel=el;menu=document.createElement('ul');menu.className='menu';menu.id='menu';menu.setAttribute('role','listbox');
+ let n=0;const li=x=>`<li role="option" id="mo${n++}" aria-selected="false">${esc(x)}</li>`;
+ menu.innerHTML=(o.near.length?`<li class="g" role="presentation">${esc(o.w)} 用過的</li>`+o.near.map(li).join(''):'')+(o.rest.length?(o.near.length?'<li class="g" role="presentation">其他</li>':'')+o.rest.map(li).join(''):'');
+ el.parentElement.append(menu);el.setAttribute('aria-expanded','true');el.setAttribute('aria-controls','menu')}
+const take=t=>{const el=mel;el.value=t;delete el.dataset.typed;shut();el.dispatchEvent(new Event('input',{bubbles:true}));shut();
+ // 這位收件人只用過一個地址時直接帶入，仍可修改
+ if(el.id==='e-person'&&!$('e-addr').value){const a=uniq(S.rows.filter(r=>r.person===t),'addr');if(a.length===1){$('e-addr').value=a[0];$('form').oninput();toast('已帶入上次的地址')}}};
+for(const el of document.querySelectorAll('[data-pick]')){el.parentElement.classList.add('combo');
+ el.addEventListener('focus',()=>{delete el.dataset.typed;pop(el)});el.addEventListener('click',()=>{if(!menu)pop(el)});
+ el.addEventListener('input',e=>{if(e.isTrusted){el.dataset.typed=1;pop(el)}});el.addEventListener('blur',shut);
+ el.addEventListener('keydown',e=>{if(e.isComposing)return;const o=menu?[...menu.querySelectorAll('[role=option]')]:[];
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!menu){pop(el);return}o[mi]?.setAttribute('aria-selected','false');mi=(mi+(e.key==='ArrowDown'?1:mi<0?0:-1)+o.length)%o.length;o[mi].setAttribute('aria-selected','true');el.setAttribute('aria-activedescendant',o[mi].id);o[mi].scrollIntoView({block:'nearest'})}
+  else if(e.key==='Enter'&&menu&&mi>=0){e.preventDefault();take(o[mi].textContent)}else if(e.key==='Escape'&&menu){e.preventDefault();e.stopPropagation();shut()}})}
+document.addEventListener('mousedown',e=>{const li=e.target.closest?.('.menu li');if(li){e.preventDefault();if(li.getAttribute('role')==='option')take(li.textContent)}});
 $('del').onclick=async()=>{if(B){const r=S.rows.find(x=>x.id===cur);if(!r)return;try{await limitTime(B.remove(r.id));undo={r};$('ed').close();toast('已刪除一列',1)}catch(x){$('err').textContent=why(x)}return}const i=S.rows.findIndex(x=>x.id===cur);undo={i,r:S.rows.splice(i,1)[0]};$('ed').close();draw();toast('已刪除一列',1)};
 $('toast').onclick=async e=>{if(e.target.id==='undo'&&undo){if(B){const r=undo.r;undo=null;try{await limitTime(B.restore(r));toast('已復原')}catch(x){undo={r};toast(why(x),1)}return}S.rows.splice(undo.i,0,undo.r);undo=null;$('toast').hidden=true;draw()}};
 $('clr').onclick=()=>{const g=S.rows.filter(r=>r.sample).map(key);S.rows=S.rows.filter(r=>!r.sample);S.src=S.src.filter(o=>!g.includes(key(o)));S.last=null;draw()};
@@ -183,31 +207,44 @@ $('photo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
  catch(x){msg(x.message?.includes('辨識')?esc(x.message):'這張照片無法讀取，請改用 JPG 或 PNG。')}finally{URL.revokeObjectURL(u)}};
 /* 匯入全球快遞 PDF（過渡做法） */
 let pl=[],pbusy=false;
-const prow=x=>({no:x.no,gb:x.call,date:x.date,maker:x.from,person:x.person,addr:x.addr,kol:(x.kol||'').trim(),memo:x.memo,type:'送件',carrier:'全球快遞',status:NEW});
+const guess=n=>/^7\d{9}$/.test(n)?'全球快遞':/^SF/.test(n)?'順豐':/^LM/.test(n)?'Lalamove':'其他';
+const prow=x=>x.x?{...x.x,carrier:guess(x.x.no),status:NEW}:({no:x.no,gb:x.call,date:x.date,maker:x.from,person:x.person,addr:x.addr,kol:(x.kol||'').trim(),memo:x.memo,type:'送件',carrier:'全球快遞',status:NEW});
 // 同一收件人以前對應過的藝人，只當建議，由同事點選
 const kols=p=>p?[...new Set(S.rows.filter(r=>r.person===p&&r.kol).map(r=>r.kol).reverse())].slice(0,4):[];
 // 已有的單號只補空白欄位，不覆寫同事填過的內容
-const fill=(old,n)=>{const r=old?{...old}:{...n};if(old)for(const k of EK)if((r[k]===''||r[k]==null)&&n[k])r[k]=n[k];return[r,old?(EK.some(k=>(old[k]??'')!==(r[k]??''))?'補上空白欄位':'沒有變更'):'新增']};
-function pdraw(){const L=pl.map(x=>{const n=prow(x),o=S.rows.find(r=>key(r)===key(n));return[n,fill(o,n)[1],x,o]});
+// 沒有單號的列，內容完全相同才算同一列
+const twin=n=>S.rows.find(r=>n.no?r.no===n.no:!r.no&&D.every(k=>(r[k]||'')===(n[k]||'')));
+const fill=(old,n)=>{const r=old?{...old}:{...n};if(old)for(const k of[...EK,'idx'])if((r[k]===''||r[k]==null)&&n[k])r[k]=n[k];return[r,old?([...EK,'idx'].some(k=>(old[k]??'')!==(r[k]??''))?'補上空白欄位':'沒有變更'):'新增']};
+function pdraw(){const L=pl.map(x=>{const n=prow(x),o=twin(n);return[n,fill(o,n)[1],x,o]});if(pl[0]?.x)return xdraw(L);
  $('plist').innerHTML=L.map(([n,s,x,o],i)=>`<li><b>${esc(n.no)}</b>　${s}<small>${[md(n.date),n.person,n.addr].map(v=>esc(v||'沒有讀到')).join('，')}</small><small>${[['全球快遞編號',n.gb],['製表人',n.maker],['收件公司（參考，不會填入）',x.company],['備註',n.memo]].filter(a=>a[1]).map(a=>a[0]+'：'+esc(a[1])).join('，')}</small>${o?.kol?`<small>藝人/KOL：${esc(o.kol)}</small>`:`<span class="row kol"><input data-i="${i}" value="${esc(x.kol||'')}" placeholder="藝人/KOL（待補）" aria-label="${esc(n.no)} 的藝人/KOL" autocomplete="off">${kols(n.person).filter(k=>k!==x.kol).map(k=>`<button data-i="${i}" data-k="${esc(k)}">填入 ${esc(k)}</button>`).join('')}</span>`}</li>`).join('');
  const c=L.filter(x=>x[1]!=='沒有變更').length;$('pfoot').hidden=!pl.length;$('pgo').disabled=!c||pbusy;$('pgo').textContent=pbusy?'正在匯入':c?`匯入 ${c} 筆`:'這些單號都已登記'}
-$('plist').oninput=e=>{pl[e.target.dataset.i].kol=e.target.value;$('pgo').disabled=pbusy};
+const foot=c=>{$('pfoot').hidden=!pl.length;$('pgo').disabled=!c||pbusy;$('pgo').textContent=pbusy?'正在匯入':c?`匯入 ${c} 筆`:'這些資料都已登記'};
+function xdraw(L){$('plist').innerHTML=L.slice(0,60).map(([n,s])=>`<li><b>${esc(n.no||'尚無單號')}</b>　${s}<small>${[md(n.date)||'沒有日期',n.person,n.kol,n.client,n.item,n.actual&&n.actual+' 元'].filter(Boolean).map(esc).join('，')}</small></li>`).join('')+(L.length>60?`<li>另外還有 ${L.length-60} 筆</li>`:'');foot(L.filter(x=>x[1]!=='沒有變更').length)}
+let book=null;
+function tab(i){const t=book.sheets[i],sum=t.rows.reduce((a,r)=>a+num(r.v.actual||0),0),odd=t.rows.filter(r=>r.v.badDate).length,cut=t.rows.filter(r=>Object.values(r.v).some(x=>/^…|…$/.test(x))).length;
+ pl=t.rows.map(r=>({x:{...Object.fromEntries(D.map(k=>[k,r.v[k]||''])),type:r.v.type||'送件',idx:r.v.idx||'-'}}));
+ $('pmsg').textContent=`讀到 ${pl.length} 筆，實際金額合計 ${money(sum)}。`+(cut?`有 ${cut} 筆內容不完整，匯入後會標成淡黃色。`:'')+(odd?`有 ${odd} 筆日期看不懂，會先留空。`:'');pdraw()}
+$('psel').onchange=e=>tab(+e.target.value);
+async function xread(f){const M=await import('./ex-xlsx.js'),b=await M.open(new Uint8Array(await f.arrayBuffer()));b.sheets=b.sheets.filter(t=>t.rows.length);if(!b.sheets.length)throw 0;return b}
+$('xls').onclick=async()=>{const v=view();if(!v.length)return toast('沒有資料可以下載');try{const M=await import('./ex-xlsx.js'),b=await M.create(v.map(([r,i])=>({...r,idx:val(r,'idx',i)}))),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=`EX_${iso(Date.now())}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}catch{toast('Excel 沒有產生，請重新整理後再試')}};
+$('plist').oninput=e=>{if(!e.target.dataset.i)return;pl[e.target.dataset.i].kol=e.target.value;$('pgo').disabled=pbusy};
 $('plist').onchange=()=>setTimeout(pdraw,150);
 $('plist').onclick=e=>{const b=e.target;if(b.dataset.k){pl[b.dataset.i].kol=b.dataset.k;pdraw()}};
-async function pread(files){if(pbusy)return;pl=[];pbusy=true;pdraw();$('pmsg').textContent='正在讀取。';const who=uid,no=[];let bad=0,got=[];
+async function pread(files){if(pbusy)return;pl=[];$('ptab').hidden=true;pbusy=true;pdraw();$('pmsg').textContent='正在讀取。';const who=uid,no=[];let bad=0,got=[];
+ const xs=files.find(f=>/\.xls[xm]?$/i.test(f.name));if(xs){pbusy=true;try{if(/\.xls$/i.test(xs.name))throw 1;const b=await xread(xs);pbusy=false;if(uid!==who)return;book=b;$('psel').innerHTML=b.sheets.map((t,i)=>`<option value="${i}">${esc(t.name)}（${t.rows.length} 筆）</option>`).join('');$('ptab').hidden=b.sheets.length<2;tab(0);if(files.length>1)$('pmsg').textContent+='一次只能匯入一個 Excel，其他檔案沒有讀取。'}catch(x){pbusy=false;if(uid===who){pdraw();$('pmsg').textContent=x===1?'請先在 Excel 另存成 .xlsx 再匯入。':'這個 Excel 找不到 EX 的欄位標題，請確認有「日期」和「託運單號」。'}}return}
  let P;try{P=await import('./gb-pdf.js')}catch{pbusy=false;$('pmsg').textContent='讀取程式沒有載入，請重新整理。';return}
  for(const f of files){try{if(f.size>3e7)throw 0;const x=await P.read(f);if(!x.list.length&&!x.bad)throw 0;got.push(...x.list);bad+=x.bad}catch{no.push(f.name)}}
  pbusy=false;if(uid!==who)return;pl=[...new Map(got.map(x=>[x.no,x])).values()];
  const miss=pl.filter(x=>!x.date||!x.person||!x.addr).length;
  $('pmsg').textContent=[pl.length?`讀到 ${pl.length} 張託運單，請核對後匯入。PDF 沒有藝人/KOL、叫件負責人、案號、客戶、物件和金額，要另外補。`:'',miss?`有 ${miss} 張缺少日期、收件人或地址。`:'',bad?`另有 ${bad} 張讀不到完整單號，請手動新增。`:'',no.length?`${no.join('、')} 不是可讀取的全球快遞託運單。`:''].filter(Boolean).join('');pdraw()}
 $('pfile').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)pread(f)};
-const popen=()=>{pl=[];$('pmsg').textContent='';pdraw();if(!$('pdf').open)$('pdf').showModal()};$('opdf').onclick=popen;$('pdf').onclose=()=>{pl=[];$('plist').innerHTML='';$('pmsg').textContent=''};
+const popen=()=>{pl=[];$('pmsg').textContent='';pdraw();if(!$('pdf').open)$('pdf').showModal()};$('opdf').onclick=popen;$('pdf').onclose=()=>{pl=[];book=null;$('ptab').hidden=true;$('plist').innerHTML='';$('pmsg').textContent=''};
 const pfiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');
 addEventListener('dragover',e=>{if(pfiles(e))e.preventDefault()});
 addEventListener('drop',e=>{if(!pfiles(e))return;e.preventDefault();if($('app').hidden||pbusy||[...document.querySelectorAll('dialog[open]')].some(d=>d.id!=='pdf'))return;const f=[...e.dataTransfer.files];if(!$('pdf').open)popen();pread(f)});
-$('pgo').onclick=async()=>{if(pbusy)return;pbusy=true;pdraw();const who=uid,left=[];let c=0;
- for(const x of pl){const n=prow(x);if(B){try{const o=await limitTime(B.upsert(n,fill));if(o.out!=='沒有變更')c++}catch{left.push(x)}if(uid!==who){pbusy=false;return}}
-  else{const i=S.rows.findIndex(r=>key(r)===key(n)),[r,o]=fill(S.rows[i],n);r.updated=Date.now();if(i<0){r.id='r'+S.n++;S.rows.push(r)}else S.rows[i]=r;if(o!=='沒有變更')c++}}
+$('pgo').onclick=async()=>{if(pbusy)return;pbusy=true;pdraw();const who=uid,left=[];let c=0;if(!B&&pl[0]?.x&&S.rows.some(r=>r.sample))$('clr').onclick();
+ for(const x of pl){const n=prow(x);if(B){try{const w=twin(n);if(!n.no&&w)continue;const o=await limitTime(B.upsert(w?{...n,carrier:w.carrier}:n,fill));if(o.out!=='沒有變更')c++}catch{left.push(x)}if(uid!==who){pbusy=false;return}}
+  else{const i=S.rows.indexOf(twin(n)),[r,o]=fill(S.rows[i],n);r.updated=Date.now();if(i<0){r.id='r'+S.n++;S.rows.push(r)}else S.rows[i]=r;if(o!=='沒有變更')c++}}
  pbusy=false;pl=left;draw();if(left.length){pdraw();$('pmsg').textContent=`有 ${left.length} 筆沒有寫入，資料還在這裡，請再按一次匯入。`}else{$('pdf').close();toast(`已匯入 ${c} 筆`)}};
 /* 共用模式：設定雲端專案後，登入的同事使用同一份資料 */
 const why=x=>x?.code==='permission-denied'?'你的帳號沒有權限，請聯絡管理員。':'沒有寫入，請確認網路後再試一次。';

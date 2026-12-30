@@ -1,6 +1,6 @@
 // 共用資料：登入、即時同步與成員名單。權限由 firestore.rules 在伺服器端檢查。
 import * as F from './firebase.js';
-const FIELDS=['gb','date','maker','owner','no','type','person','kol','addr','caseNo','client','item','price','actual','carrier','status','memo'];
+const FIELDS=['gb','date','maker','owner','no','type','person','kol','addr','caseNo','client','item','price','actual','carrier','status','memo','idx'];
 export const MAX_ROWS=500;
 export function connect(cfg,on){
  const app=F.initializeApp(cfg),auth=F.getAuth(app),db=F.getFirestore(app);

@@ -22,14 +22,22 @@ service cloud.firestore {
     match /rows/{id} {
       allow read, delete: if isMember();
       allow create, update: if isMember()
-        && request.resource.data.keys().hasOnly(['gb','date','maker','owner','no','type','person','kol','addr','caseNo','client','item','price','actual','carrier','status','memo','created','updatedAt','updatedBy'])
+        && request.resource.data.keys().hasOnly(['gb','date','maker','owner','no','type','person','kol','addr','caseNo','client','item','price','actual','carrier','status','memo','idx','created','updatedAt','updatedBy'])
         && request.resource.data.keys().hasAll(['no','carrier','status','created','updatedAt','updatedBy'])
         && request.resource.data.no is string && request.resource.data.no.size() <= 40
-        && request.resource.data.carrier in ['全球快遞', '順豐', 'Lalamove']
+        && request.resource.data.carrier in ['全球快遞', '順豐', 'Lalamove', '其他']
         && request.resource.data.status in ['已登記', '叫件成功', '已取件', '配送中', '已送達', '已取消']
         && request.resource.data.created is int
         && request.resource.data.updatedAt == request.time
         && request.resource.data.updatedBy == email();
+    }
+
+    // Excel 同步由後台寫入；成員可以看狀態，並在兩邊都改過同一格時選擇要留哪個
+    match /sync/status { allow read: if isMember(); }
+    match /conflicts/{id} {
+      allow read: if isMember();
+      allow update: if isMember() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['choice', 'by'])
+        && request.resource.data.choice in ['web', 'excel'] && request.resource.data.by == email();
     }
   }
 }

@@ -9,3 +9,4 @@
 - 掃描辨識使用 ZXing（Apache 2.0，見 zxing-LICENSE.txt）。
 - 登入與同步使用 Firebase JS SDK（Apache 2.0，見 firebase-LICENSE.txt）。
 - 匯入全球快遞託運單 PDF 是過渡做法，檔案只在瀏覽器裡讀取。使用 PDF.js（Apache 2.0，見 pdfjs-LICENSE.txt）。
+- 可匯入與下載 EX 格式的 Excel（`ex-xlsx.js`），檔案只在瀏覽器裡處理。
