@@ -12,19 +12,24 @@ export function connect(cfg,on){
  const off=()=>{offs.forEach(f=>f());offs=[]};
  const rowRef=(carrier,no)=>no?F.doc(rows,encodeURIComponent(carrier+'|'+no)):F.doc(rows);
  const pack=(r,created)=>({...Object.fromEntries(FIELDS.map(k=>[k,String(r[k]??'')])),created:created??Date.now(),updatedAt:F.serverTimestamp(),updatedBy:me});
+ const watch=fail=>{
+  offs.push(F.onSnapshot(F.query(rows,F.orderBy('created','desc'),F.limit(MAX_ROWS)),q=>on.rows(q.docs.map(d=>({...d.data(),id:d.id})).reverse()),fail));
+  offs.push(F.onSnapshot(F.collection(db,'conflicts'),q=>on.conflicts(q.docs.map(d=>({...d.data(),id:d.id}))),()=>{}),F.onSnapshot(F.doc(db,'sync','status'),s=>on.sync(s.exists()?s.data():null),()=>{}));};
  F.onAuthStateChanged(auth,u=>{off();me=(u?.email||'').toLowerCase();if(!u)return on.out();
+  // 共用密碼：全公司用同一個帳號，不需要成員名單
+  if(cfg.account){if(me!==cfg.account){F.signOut(auth);return}on.in(me,u.uid,false);watch(e=>e?.code==='permission-denied'?on.ended():on.error(e));return}
   let role;
   on.wait(me);
   offs.push(F.onSnapshot(F.doc(members,me),s=>{const next=s.exists()?s.data().role:null;if(next===role)return;role=next;
    offs.splice(1).forEach(f=>f());
    if(!role)return on.denied(me);
    on.in(me,u.uid,role==='admin');
-   offs.push(F.onSnapshot(F.query(rows,F.orderBy('created','desc'),F.limit(MAX_ROWS)),q=>on.rows(q.docs.map(d=>({...d.data(),id:d.id})).reverse()),on.error));
-   offs.push(F.onSnapshot(F.collection(db,'conflicts'),q=>on.conflicts(q.docs.map(d=>({...d.data(),id:d.id}))),()=>{}),F.onSnapshot(F.doc(db,'sync','status'),s=>on.sync(s.exists()?s.data():null),()=>{}));
+   watch(on.error);
    if(role==='admin')offs.push(F.onSnapshot(members,q=>on.members(q.docs.map(d=>({email:d.id,role:d.data().role}))),on.error));
   },e=>e.code==='permission-denied'?on.denied(me):on.error(e)))});
  return{
   login(){const p=new F.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});return F.signInWithPopup(auth,p)},
+  enter:pw=>F.signInWithEmailAndPassword(auth,cfg.account,pw),
   logout:()=>F.signOut(auth),
   // 同一單號固定是同一份文件，兩個人同時登記也只會有一列
   upsert:(e,merge)=>F.runTransaction(db,async t=>{const ref=rowRef(e.carrier,e.no),s=await t.get(ref),old=s.exists()?s.data():null,[r,out]=merge(old&&{...old,id:ref.id},e);
