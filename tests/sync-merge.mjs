@@ -1,0 +1,25 @@
+import fs from 'fs';fs.mkdirSync('tests/.tmp',{recursive:true});import{load,apply}from'./util.mjs';import{merge}from'../sync/ex-sync.js';
+let bad=0;const ok=(n,v,x)=>{if(!v)bad++;console.log(v?'ok ':'BAD',n,v?'':JSON.stringify(x))};
+const B=await load('tests/fixtures/ex.xlsx'),sh=B.sheets[0];const web0={},st=r=>({...Object.fromEntries(Object.entries(r.v)),idx:r.v.idx||'-'});sh.rows.forEach((r,i)=>web0['w'+(i+1)]=st(r));
+const cp=x=>structuredClone(x),first=merge({base:{},web:web0,rows:sh.rows});ok('相同內容不產生變更',!first.toWeb.length&&!first.toExcel.length&&!first.addExcel.length&&!first.addWeb.length&&!first.conflicts.length,first);
+const base=first.base;const run=(w,f,choice)=>{const web=cp(web0),rows=cp(sh.rows);w?.(web);f?.(rows);return merge({base:cp(base),web,rows,choice})};
+let o=run(w=>w.w1.client='新客戶',r=>r[0].v.item='新物件');ok('同列不同欄位合併',o.toExcel[0].set.client==='新客戶'&&o.toWeb[0].set.item==='新物件'&&!o.conflicts.length,o);
+o=run(w=>w.w1.item='A',r=>r[0].v.item='B');ok('同格都改就列衝突，不覆蓋',o.conflicts.length===1&&!o.toExcel.length&&!o.toWeb.length&&o.base.w1.item==='禮盒',o);
+const c={'w1|item':{pick:'excel',web:'A',excel:'B'}};o=run(w=>w.w1.item='A',r=>r[0].v.item='B',c);ok('選 Excel 後套用',o.toWeb[0].set.item==='B'&&!o.conflicts.length,o);
+o=run(w=>w.w1.item='A2',r=>r[0].v.item='B',c);ok('選擇後內容又變就重新問',o.conflicts.length===1,o);
+o=run(null,r=>r.splice(2,1));ok('Excel 刪列先問',o.conflicts[0]?.kind==='gone-excel'&&!o.delWeb.length,o);
+o=run(null,r=>r.splice(1,6));ok('一次少太多就暫停',!!o.stop&&!o.delWeb.length,o);
+o=run(w=>delete w.w2);ok('網頁刪列同步到 Excel',o.delExcel.join()==='4',o);
+o=run(w=>delete w.w2,r=>r[1].v.item='改');ok('網頁刪、Excel 又改要問',o.conflicts[0]?.kind==='gone-web'&&!o.delExcel.length,o);
+o=run(w=>w.w5.client='甲',r=>r[4].v.owner='乙');ok('沒有單號的列仍對得上',o.toExcel[0]?.set.client==='甲'&&o.toWeb[0]?.set.owner==='乙'&&!o.addWeb.length,o);
+o=run(null,r=>r[4].v.no='7000000999');ok('Excel 補上單號',o.toWeb[0]?.set.no==='7000000999'&&!o.addWeb.length&&!o.conflicts.length,o);
+o=run(w=>w.w3.no='7000000888');ok('網頁改單號寫回同一列',o.toExcel[0]?.r===5&&o.toExcel[0].set.no==='7000000888'&&!o.addExcel.length&&!o.addWeb.length,o);
+o=run(null,r=>r[1].v.no=r[0].v.no);ok('Excel 重複單號不動並提醒',o.warn.length>0&&!o.toWeb.length&&!o.delWeb.length,o);
+o=run(null,r=>r.push({r:11,c:{},v:{...cp(r[0].v),idx:'9',no:'7000000777',person:'新'}}));ok('Excel 新列加到網頁',o.addWeb.length===1&&o.addWeb[0].v.no==='7000000777',o);
+o=run(null,r=>r.reverse());ok('Excel 排序不影響',!o.toWeb.length&&!o.addWeb.length&&!o.conflicts.length,o);
+o=run(null,r=>{r[0].v.date='';r[0].v.badDate='下週'});ok('看不懂的日期不清掉網頁',!o.toWeb.length&&o.warn.length===1,o);
+// 寫檔
+o=run(w=>{w.w1.client='改 <A&B>';w.w2.actual='200';w.w4.date='2026-12-25';delete w.w6;w.n1={no:'SF0000000000123',date:'2026-12-30',maker:'小安',owner:'',type:'送件',person:'新收件人',kol:'',addr:'新地址',caseNo:'',client:'乙',item:'香水',price:'80',actual:'130'};w.n2={...w.n1,no:'7000000666',actual:'90'}});
+const out=await apply(B,o);fs.writeFileSync('tests/.tmp/out.xlsx',out);const R=await load(out);ok('寫入後列數',R.sheets[0].rows.length===9,R.sheets[0].rows.length);
+const web2=cp(web0);web2.w1.client='改 <A&B>';web2.w2.actual='200';web2.w4.date='2026-12-25';delete web2.w6;web2.n1=o.addExcel[0].v;web2.n2=o.addExcel[1].v;const again=merge({base:o.base,web:web2,rows:R.sheets[0].rows});ok('再同步一次沒有多餘變更',!again.toExcel.length&&!again.addExcel.length&&!again.addWeb.length&&!again.delExcel.length&&!again.conflicts.length&&again.toWeb.every(x=>Object.keys(x.set).join()==='idx'),again);
+console.log('失敗',bad);process.exit(bad?1:0);
