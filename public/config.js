@@ -6,6 +6,5 @@ window.EX_CONFIG = {
   projectId: "ex-courier",
   storageBucket: "ex-courier.firebasestorage.app",
   messagingSenderId: "268688418940",
-  account: "ex@ex-courier.firebaseapp.com", // 共用帳號的名稱，不是信箱；密碼只存在 Firebase
   appId: "1:268688418940:web:1e6b3043c1e7f806f5c1f9"
 };

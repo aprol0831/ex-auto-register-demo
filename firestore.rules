@@ -1,14 +1,24 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
-    // 全公司共用一組密碼：密碼由 Firebase 登入服務驗證，這裡只認那一個帳號
-    function email() { return 'ex@ex-courier.firebaseapp.com'; }
-    function isMember() {
-      return request.auth != null && request.auth.token.email == email()
-        && request.auth.token.firebase.sign_in_provider == 'password';
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function email() { return request.auth.token.email.lower(); }
+    function memberPath() { return /databases/$(db)/documents/members/$(email()); }
+    function isMember() { return signedIn() && exists(memberPath()); }
+    function isAdmin() { return isMember() && get(memberPath()).data.role == 'admin'; }
+
+    // 成員名單：只有管理員能看全部和修改，且不能移除或降級自己
+    match /members/{id} {
+      allow get: if signedIn() && (id == email() || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && id == id.lower() && id.matches('[^/@ ]+@[^/@ ]+')
+        && request.resource.data.keys().hasOnly(['role'])
+        && request.resource.data.role in ['admin', 'member']
+        && (id != email() || request.resource.data.role == 'admin');
+      allow delete: if isAdmin() && id != email();
     }
 
-    // EX 資料：只有用公司密碼登入的人能讀寫
+    // EX 資料：只有名單上的成員能讀寫，並記錄最後修改的人
     match /rows/{id} {
       allow read, delete: if isMember();
       allow create, update: if isMember()
@@ -22,7 +32,7 @@ service cloud.firestore {
         && request.resource.data.updatedBy == email();
     }
 
-    // Excel 同步由後台寫入；登入的人可以看狀態，並在兩邊都改過同一格時選擇要留哪個
+    // Excel 同步由後台寫入；成員可以看狀態，並在兩邊都改過同一格時選擇要留哪個
     match /sync/status { allow read: if isMember(); }
     match /conflicts/{id} {
       allow read: if isMember();

@@ -1,6 +1,6 @@
 # EX 表單
 
-公司的快遞叫件登記表。同事用瀏覽器打開網址、輸入一組共用密碼，就能在同一份表格新增、掃描、匯入、編輯，再複製或下載成 Excel。欄位順序和公司的 EX 表單 A 到 O 欄相同。
+公司的快遞叫件登記表。同事用瀏覽器打開網址、用自己的 Google 帳號登入，就能在同一份表格新增、掃描、匯入、編輯，再複製或下載成 Excel。欄位順序和公司的 EX 表單 A 到 O 欄相同。
 
 這份文件寫給接手開發和維護的人。
 
@@ -11,7 +11,7 @@
 | 網頁：新增、編輯、搜尋、待補篩選、下拉選單、掃描單號、複製、匯入與下載 Excel | 完成 |
 | 匯入全球快遞官網下載的託運單 PDF | 完成。要人工下載，屬於過渡做法 |
 | 共用資料庫與即時更新（Firestore） | 完成 |
-| 共用密碼登入 | 程式和規則完成，在模擬器測過。正式專案要照「第一次上線」設定 |
+| Google 登入與成員名單 | 完成。規則在模擬器測過，正式網址部署後還要實際登入一次 |
 | Dropbox Excel 雙向同步 | 程式完成，只用虛構檔案、模擬器和假的 Dropbox 測過。還沒連過真的 Dropbox 或 Apps Script |
 | 全球快遞自動帶入 | 未做。官網要人工登入，要先請業務窗口提供通知信或定期報表 |
 | 順豐自動帶入 | 未做。QR Code 裡只有單號，其他欄位手動輸入；可以問順豐能否提供月結寄件明細 |
@@ -53,21 +53,62 @@ npm test
 
 網址加 `?demo` 會進入示範版：不用登入，資料是虛構的，只存在那台裝置。
 
-## 第一次上線
+## 第一次上線（Mac）
 
-需要 Firebase 專案 `ex-courier` 的權限。由專案擁有者在 Firebase 主控台的「使用者和權限」加入你的 Google 帳號。
+Firebase 專案 `ex-courier` 已經建好，Google 登入、資料庫、授權網域和第一位管理員也都設定過，只差部署。請用**建立這個專案的公司 Google 帳號**操作。
 
-1. **Authentication → 設定 → 使用者動作**：關閉「允許建立帳戶（註冊）」和「允許刪除帳戶」。
-2. **Authentication → 登入方式**：開啟「電子郵件/密碼」，關閉 Google。
-3. **Authentication → 使用者 → 新增使用者**：Email 填 `ex@ex-courier.firebaseapp.com`，密碼由公司管理的人自己輸入，至少 12 個字。這個 Email 只是帳號名稱，沒有信箱。
-4. 執行 `npx firebase login`，再執行 `npm run deploy`。網站和資料庫規則會一起更新。也可以在主控台打開 Cloud Shell，用 `firebase deploy --only hosting,firestore:rules`，不用在自己的電腦登入。
-5. 打開 https://ex-courier.web.app/ ，確認密碼錯誤時進不去、正確時看得到表格。
+打開「終端機」，依序貼上：
 
-之後改程式只要重做第 4 步。
+**1. 確認有 Node.js 20 以上**
 
-### 換密碼
+```
+node -v
+```
 
-這個帳號收不到重設密碼信。請在「使用者」刪除它，再用同一個 Email 和新密碼新增一次。表格資料不受影響，所有裝置要重新輸入密碼，已登入的裝置最慢約一小時後失效。
+出現 `command not found` 或版本低於 20，請到 https://nodejs.org 下載 LTS 版安裝，再重開終端機。
+
+**2. 下載專案**
+
+```
+mkdir -p ~/ex-form && curl -L https://github.com/aprol0831/ex-auto-register-demo/archive/refs/heads/firebase-hosting.tar.gz | tar -xz --strip-components=1 -C ~/ex-form && cd ~/ex-form
+```
+
+**3. 登入 Firebase**（會打開瀏覽器，請選公司帳號；終端機問要不要收集使用資料或啟用 Gemini 時，輸入 `n`）
+
+```
+npx -y firebase-tools@14.27.0 login --reauth
+```
+
+**4. 部署網站和資料庫規則**
+
+```
+npx -y firebase-tools@14.27.0 deploy --only hosting,firestore:rules
+```
+
+如果問 site name，請輸入 `ex-courier`。看到 `Deploy complete!` 就完成了。
+
+**5. 確認**：打開 https://ex-courier.web.app ，用公司帳號登入，應該會看到表格和「成員」按鈕。再開一個無痕視窗，應該只看到登入畫面。
+
+之後改程式，只要在 `~/ex-form` 重做第 4 步。
+
+### 加入同事
+
+管理員登入後按「成員」，輸入同事的 Google Email。公司帳號或個人 Gmail 都可以。沒加入的人登入後看不到任何資料；移除後立刻失去權限。
+
+### 登入不了時
+
+先在 [Firebase 主控台](https://console.firebase.google.com/project/ex-courier/authentication/providers) 檢查這幾項。如果曾照舊版說明改成共用密碼，也是照這裡恢復：
+
+| 看到的狀況 | 檢查的地方 |
+|---|---|
+| 「Google 登入還沒有開啟」 | Authentication → 登入方式：Google 要開啟，「電子郵件/密碼」要關閉。Authentication → 設定 → 使用者動作：「允許建立帳戶（註冊）」要開啟，否則新同事第一次登入會失敗 |
+| 「這個網址還沒加入授權網域」 | Authentication → 設定 → 授權網域：要有 `ex-courier.web.app`、`ex-courier.firebaseapp.com` |
+| 「還沒有開通」 | 這個 Email 不在成員名單。管理員在網頁的「成員」加入 |
+| 管理員自己也「還沒有開通」 | Firestore → 資料 → `members`：要有一份文件，文件 ID 是管理員的完整 Email（小寫），欄位 `role`（string）是 `admin` |
+| Google 顯示「僅限機構內部使用」 | Google Cloud 的「Google 驗證平台 → 目標對象」改成「外部」，個人 Gmail 才能登入 |
+| 在 LINE 裡打不開登入 | Google 不允許。請用 Safari 或 Chrome 開啟網址 |
+
+舊版說明建立的使用者 `ex@ex-courier.firebaseapp.com` 已經用不到，可以刪除。留著也讀不到資料。
 
 ## 設定 Dropbox 同步
 
@@ -87,13 +128,13 @@ npm test
 
 ## 已知限制
 
-- 共用密碼看不出是誰改的資料。有人離職時要換密碼。
+- 每一列只記錄最後修改的人，沒有完整的修改歷程。有人離職時，請在「成員」移除。
 - 畫面最多載入最近 500 列，數字在 `public/cloud.js` 的 `MAX_ROWS`。
 - 專案用免費的 Spark 方案，每天有讀寫次數上限，也沒有資料庫自動備份。請定期用「下載 Excel」留存。
 - 掃描只會讀出單號。
 
 ## 注意
 
-- 表格裡有姓名、電話和地址。真實資料、截圖、PDF、密碼和 Dropbox 金鑰都不要放進 Git。測試只用虛構資料。
+- 表格裡有姓名、電話和地址。真實資料、截圖、PDF 和 Dropbox 金鑰都不要放進 Git。測試只用虛構資料。
 - 改了 `firestore.rules` 要部署才會生效，部署前請先跑 `npm test`。
 - 不要在網頁裡放快遞官網的帳號密碼，也不要繞過對方的登入或驗證碼。
